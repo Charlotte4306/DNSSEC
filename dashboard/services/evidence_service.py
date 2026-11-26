@@ -104,7 +104,7 @@ class EvidenceStore:
 
     def get(self, run_id):
         integrity = self.integrity(run_id)
-        if integrity["status"] not in {"verified", "unavailable"}:
+        if integrity["status"] != "verified" or not integrity["verified"]:
             raise APIError("EVIDENCE_CORRUPT", "Tệp evidence đã thay đổi hoặc không còn đầy đủ.", 409, integrity)
         try:
             return json.loads((self.path(run_id) / "result.json").read_text(encoding="utf-8"))

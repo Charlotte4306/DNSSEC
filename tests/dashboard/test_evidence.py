@@ -66,11 +66,17 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(integrity["status"], "invalid_manifest")
         self.assertEqual(integrity["files"], [])
 
-    def test_legacy_run_without_manifest_is_unverifiable_but_readable(self):
+    def test_missing_manifest_refuses_result_and_preview_but_allows_integrity_report(self):
         result, folder = self.run_phase()
         (folder/"checksums.json").unlink()
-        self.assertEqual(self.client.get("/api/runs/"+result["run_id"]).status_code, 200)
-        self.assertEqual(verify_manifest(folder,result["run_id"])["status"], "unavailable")
+        for url in ["/api/runs/"+result["run_id"], result["results"]["plain"]["http"]["preview_url"]]:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.json["error"]["code"], "EVIDENCE_CORRUPT")
+        integrity = self.client.get(result["evidence"]["integrity_url"])
+        self.assertEqual(integrity.status_code, 200)
+        self.assertFalse(integrity.json["verified"])
+        self.assertEqual(integrity.json["status"], "unavailable")
         self.assertFalse(audit_run(folder)["passed"])
 
     def test_legacy_invalid_json_is_reported_as_corrupt(self):

@@ -219,6 +219,32 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.post("/api/run").status_code, 502)
         self.assertFalse(self.client.get("/api/state").json["busy"])
 
+    def test_malformed_worker_types_are_502_and_do_not_publish_results(self):
+        original = self.runner.compare
+        cases = [("body", []), ("site_id", {}), ("connected_ip", []),
+                 ("error", {}), ("status", "200"), ("status", True)]
+        for key, value in cases:
+            with self.subTest(key=key, value=value):
+                self.prepare()
+                def malformed(run_id):
+                    result = original(run_id)
+                    result["results"]["plain"]["http"][key] = value
+                    return result
+                with patch.object(self.runner, "compare", side_effect=malformed):
+                    response = self.post("/api/run")
+                self.assertEqual(response.status_code, 502)
+                self.assertEqual(response.json["error"]["code"], "INVALID_WORKER_OUTPUT")
+                self.assertFalse(self.client.get("/api/state").json["busy"])
+        self.assertEqual(list(Path(self.temp.name).iterdir()), [])
+
+    def test_malformed_proof_endpoint_is_502_and_lock_released(self):
+        for value in [[], None, {}, {"rrsig_unchanged": True, "records": []}]:
+            with self.subTest(value=value), patch.object(self.runner, "proof", return_value=value):
+                response = self.post("/api/proof")
+                self.assertEqual(response.status_code, 502)
+                self.assertEqual(response.json["error"]["code"], "INVALID_PROOF_OUTPUT")
+                self.assertFalse(self.client.get("/api/state").json["busy"])
+
     def test_target_action_and_command_injection_rejected(self):
         for endpoint, data in [("/api/run", {"target": "example.com"}),
                                ("/api/run", {"command": "docker ps"}),
