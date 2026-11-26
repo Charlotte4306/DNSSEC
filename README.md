@@ -3,11 +3,22 @@
 Demo theo [đặc tả](docs/Specification.md), sử dụng [cấu hình chung](docs/PROJECT_CONTRACTS.md)
 và [Git workflow](docs/GITFLOW.md).
 
+## Chuỗi tin cậy riêng của lab
+
+Mốc chain-of-trust thêm root → test. → demo.test. với trust anchor root và DS ở zone cha.
+Xem [kiến trúc, cách chạy project thử riêng và nghiệm thu](docs/CHAIN_OF_TRUST.md).
+Các tài liệu stage cũ mô tả trust anchor trực tiếp demo.test là kiến trúc trước mốc này.
+
 ## Terminal lab
 
 Overview giữ nguyên trang giới thiệu, kịch bản, kết quả và bằng chứng.
 Màn hình Terminal bổ sung cho phép tự nhập lệnh DNS trong lab.
 Xem [hướng dẫn Terminal](docs/TERMINAL_LAB.md).
+
+## Mô phỏng 3D
+
+Overview có 3D theo sự kiện của truy vấn thật, cùng run_id với kết quả DNS/HTTP. Chế độ Học cơ chế giữ sáu cảnh giải thích riêng.
+Mở local tại `http://localhost:18767/#simulation-diagram`; xem [cách điều khiển và giới hạn minh họa](docs/SIMULATION_3D.md).
 
 ## Phần hiện đã triển khai
 
@@ -184,3 +195,7 @@ evidence/runs/acceptance-*. Không có -Faults sẽ báo PARTIAL vì bỏ qua ca
 Xem [EVIDENCE_STAGE.md](docs/EVIDENCE_STAGE.md) để đọc phạm vi, giới hạn và kết quả.
 
 Tiến độ worker, Job API và font offline: xem [docs/LIVE_EVENTS.md](docs/LIVE_EVENTS.md).
+
+### Xem thiết lập DNSSEC
+
+Trong Overview → Mô phỏng 3D → **Thiết lập DNSSEC**, xem DNSKEY, RRSIG, DS và cấu hình resolver từ artifact công khai của lab. Nhật ký phân biệt tạo khóa với dùng lại khóa; không phát lại lịch sử giả. [Hướng dẫn và giới hạn](docs/SETUP_WALKTHROUGH.md).
