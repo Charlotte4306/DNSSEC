@@ -64,7 +64,7 @@ class DockerRunner:
         if resolver not in {"plain", "secure"}:
             raise ValueError("Unknown resolver")
         return self.command(["exec", "-T", resolver, "unbound-control", "-c",
-                             f"/app/conf/{resolver}.conf", "flush_zone", "demo.test"])
+                             f"/app/conf/{resolver}.conf", "flush_zone", "."])
 
     def compare(self, run_id):
         # Exit 1 can carry measured DNS/HTTP errors; preserve them as measurements.
@@ -102,3 +102,10 @@ class DockerRunner:
     def compare_events(self, run_id, on_event):
         from dashboard.services.worker_stream import stream_compare
         return stream_compare(run_id, on_event)
+
+    def terminal_command(self, command_id):
+        from dashboard.services.terminal_service import execute_terminal
+        return execute_terminal(command_id)
+
+    def setup_snapshot(self):
+        return self.decode(self.command(["exec","-T","authority","timeout","15","python3","/app/setup_inspect.py"],timeout=20))

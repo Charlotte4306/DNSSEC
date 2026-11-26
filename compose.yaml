@@ -2,7 +2,9 @@ name: dnssec-visual-lab
 
 services:
   init:
-    image: dnssec-core:local
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    image: ${DNS_IMAGE:-dnssec-core:local}
     pull_policy: never
     build:
       context: .
@@ -16,16 +18,19 @@ services:
       - attack-state:/state
 
   authority:
-    image: dnssec-core:local
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    image: ${DNS_IMAGE:-dnssec-core:local}
     pull_policy: never
     build:
       context: .
       dockerfile: Dockerfile.dns
     networks:
       lab:
-        ipv4_address: 172.30.53.10
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.10
     volumes:
       - signed-zone:/signed:ro
+      - trust-data:/trust:ro
     depends_on:
       init:
         condition: service_completed_successfully
@@ -35,13 +40,55 @@ services:
       timeout: 2s
       retries: 15
 
+  root:
+    image: ${DNS_IMAGE:-dnssec-core:local}
+    pull_policy: never
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    command: ["named", "-g", "-u", "bind", "-c", "/app/conf/named-root.conf"]
+    networks:
+      lab:
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.11
+    volumes:
+      - signed-zone:/signed:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "dig @127.0.0.1 . SOA +norecurse +short | grep -q ns."]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+  tld:
+    image: ${DNS_IMAGE:-dnssec-core:local}
+    pull_policy: never
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    command: ["named", "-g", "-u", "bind", "-c", "/app/conf/named-tld.conf"]
+    networks:
+      lab:
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.12
+    volumes:
+      - signed-zone:/signed:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "dig @127.0.0.1 test SOA +norecurse +short | grep -q ns."]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
   tamper:
-    image: dnssec-core:local
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    image: ${DNS_IMAGE:-dnssec-core:local}
     pull_policy: never
     command: ["python3", "/app/tamper.py"]
     networks:
       lab:
-        ipv4_address: 172.30.53.20
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.20
     volumes:
       - attack-state:/state:ro
     depends_on:
@@ -54,40 +101,56 @@ services:
       retries: 15
 
   secure:
-    image: dnssec-core:local
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    image: ${DNS_IMAGE:-dnssec-core:local}
     pull_policy: never
     command: ["unbound", "-d", "-c", "/app/conf/secure.conf"]
     networks:
       lab:
-        ipv4_address: 172.30.53.30
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.30
     volumes:
       - trust-data:/trust:ro
     depends_on:
+      root:
+        condition: service_healthy
+      tld:
+        condition: service_healthy
       tamper:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "dig @127.0.0.1 demo.test DNSKEY +dnssec | grep -q 'flags:.* ad[; ]'"]
+      test: ["CMD", "unbound-control", "-c", "/app/conf/secure.conf", "status"]
       interval: 3s
       timeout: 2s
       retries: 15
 
   plain:
-    image: dnssec-core:local
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
+    image: ${DNS_IMAGE:-dnssec-core:local}
     pull_policy: never
     command: ["unbound", "-d", "-c", "/app/conf/plain.conf"]
+    volumes:
+      - trust-data:/trust:ro
     networks:
       lab:
-        ipv4_address: 172.30.53.40
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.40
     depends_on:
+      root:
+        condition: service_healthy
+      tld:
+        condition: service_healthy
       tamper:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "dig @127.0.0.1 demo.test DNSKEY +short | grep -q '^257'"]
+      test: ["CMD", "unbound-control", "-c", "/app/conf/plain.conf", "status"]
       interval: 3s
       timeout: 2s
       retries: 15
 
   client:
+    environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
     volumes:
       - attack-state:/state
       - ./evidence:/evidence
@@ -117,14 +180,15 @@ services:
       retries: 5
       start_period: 3s
     environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
       SITE_ROLE: good
     networks:
       lab:
-        ipv4_address: 172.30.53.80
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.80
       preview: {}
     # Temporary host port for checking this stage in a browser.
     ports:
-      - "127.0.0.1:8081:80"
+      - "127.0.0.1:${WEB_GOOD_PORT:-8081}:80"
 
   web-fake:
     build:
@@ -137,13 +201,14 @@ services:
       retries: 5
       start_period: 3s
     environment:
+      LAB_NETWORK_PREFIX: ${LAB_NETWORK_PREFIX:-172.30.53}
       SITE_ROLE: fake
     networks:
       lab:
-        ipv4_address: 172.30.53.90
+        ipv4_address: ${LAB_NETWORK_PREFIX:-172.30.53}.90
       preview: {}
     ports:
-      - "127.0.0.1:8082:80"
+      - "127.0.0.1:${WEB_FAKE_PORT:-8082}:80"
 
 networks:
   preview: {}
@@ -151,7 +216,7 @@ networks:
     internal: true
     ipam:
       config:
-        - subnet: 172.30.53.0/24
+        - subnet: ${LAB_NETWORK_PREFIX:-172.30.53}.0/24
 
 volumes:
   dns-keys:

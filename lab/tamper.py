@@ -1,4 +1,5 @@
 """Controlled response mutation; no Kaminsky exploit or key access."""
+from topology import ADDRESSES
 import json
 from pathlib import Path
 import socketserver
@@ -15,14 +16,14 @@ def mutate(response, active):
     if active:
         for i, rrset in enumerate(response.answer):
             if rrset.name.to_text().lower() == "www.demo.test." and rrset.rdtype == dns.rdatatype.A:
-                response.answer[i] = dns.rrset.from_text(rrset.name, rrset.ttl, "IN", "A", "172.30.53.90")
+                response.answer[i] = dns.rrset.from_text(rrset.name, rrset.ttl, "IN", "A", ADDRESSES["web-fake"])
                 changed = True
     return response, changed
 
 def relay(wire):
     query = dns.message.from_wire(wire)
     query.use_edns(edns=0, ednsflags=dns.flags.DO, payload=1232)
-    response, _ = dns.query.udp_with_fallback(query, "172.30.53.10", timeout=3)
+    response, _ = dns.query.udp_with_fallback(query, ADDRESSES["authority"], timeout=3)
     active = json.loads(Path("/state/mode.json").read_text())["attack"]
     response, changed = mutate(response, active)
     q = query.question[0]

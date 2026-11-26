@@ -3,7 +3,7 @@
   const $ = selector => document.querySelector(selector);
   const names = ["plain", "secure"];
   let current = null, proof = null, labState = null, health = null, operationError = null;
-  let busy = false, checking = false, stale = false, uncertain = false, generation = 0;
+  let busy = false, terminalBusy = false, checking = false, stale = false, uncertain = false, generation = 0;
   const selected = () => $("input[name=scenario]:checked").value;
 
   class APIError extends Error {
@@ -38,8 +38,8 @@
     $("#notice").classList.toggle("error", error);
   }
   function updateControls() {
-    const locked = busy || Boolean(labState?.busy);
-    $("#run").disabled = locked || uncertain || health?.ready !== true || !labState?.revision;
+    const locked = busy || terminalBusy || Boolean(labState?.busy);
+    $("#run").disabled = locked || uncertain || health?.ready !== true || !["normal","attack"].includes(labState?.actual_mode);
     $("#run").textContent = busy ? "Đang xử lý…" : labState?.busy ? "Lab đang bận…" : "Truy vấn và truy cập";
     document.querySelectorAll("input[name=scenario]").forEach(el => el.disabled = locked);
     $("#refresh").disabled = checking;
@@ -48,6 +48,7 @@
     $("#copy").disabled = !current;
     $("#download").disabled = !current;
     $("#results").setAttribute("aria-busy", String(busy));
+    window.dispatchEvent(new CustomEvent("dnssec:state",{detail:{locked,ready:health?.ready === true && !uncertain}}));
 
   }
   function resetPanel(name, title, detail) {
@@ -71,6 +72,7 @@
   function markStale(reason) {
     if (!current) return;
     generation++; stale = true; proof = null;
+    window.dispatchEvent(new CustomEvent("dnssec:stale",{detail:{run_id:current.run_id,reason}}));
     $("#results").classList.add("stale");
     document.querySelectorAll("iframe").forEach(frame => frame.remove());
     $("#proof-result").hidden = true;
@@ -183,6 +185,7 @@
     };
     $("#route-summary").textContent = names.map(route).join(". ") + ".";
     $("#evidence-explanation").textContent = "DNS raw, kết quả HTTP và access log bên dưới thuộc cùng run_id. Log Unbound/relay chỉ đối chiếu theo cửa sổ thời gian. SERVFAIL một mình chưa xác định nguyên nhân; nút Đối chiếu A và RRSIG lấy thêm dữ liệu thật từ authority/relay.";
+    window.dispatchEvent(new CustomEvent("dnssec:result",{detail:data}));
     const incomplete = !data.consistent || names.some(name => data.results[name].interpretation === "inconclusive");
     notice(incomplete ? "Đã lưu phép đo nhưng chưa đủ kết luận. Xem lỗi và bằng chứng từng nhánh." : "Đã nhận kết quả DNS → HTTP thật từ lab và đối chiếu access log.", incomplete);
     updateControls();
@@ -194,7 +197,7 @@
     get(key) { try { return sessionStorage.getItem("dnssec-" + key); } catch { return null; } },
     set(key, value) { try { if (value === null) sessionStorage.removeItem("dnssec-" + key); else sessionStorage.setItem("dnssec-" + key, value); } catch {} },
   };
-  const labels = {"job.accepted":"Tác vụ được nhận", "mode.changed":"Đã đổi chế độ relay", "cache.flushed":"Đã xóa cache", "dns.started":"Bắt đầu hỏi DNS", "dns.response":"Đã nhận phản hồi DNS", "dns.error":"Lỗi / timeout DNS", "validation.observed":"Trạng thái từ resolver", "http.skipped":"Bỏ qua HTTP", "http.connecting":"Đang kết nối HTTP", "http.connected":"TCP đã kết nối website", "http.request_sent":"Đã gửi HTTP request", "http.response":"Đã nhận HTTP response", "http.error":"Lỗi HTTP", "http.finished":"Kết thúc HTTP", "branch.completed":"Nhánh đã kết thúc", "proof.started":"Bắt đầu đối chiếu A / RRSIG", "proof.observed":"Đã thu bằng chứng A / RRSIG", "proof.unavailable":"Không thu được bằng chứng bổ sung", "evidence.saved":"Đã lưu evidence", "job.completed":"Đã hoàn tất phép đo", "job.failed":"Tác vụ thất bại"};
+  const labels = {"presentation.wait":"Chờ nhịp trình diễn","job.accepted":"Tác vụ được nhận", "mode.changed":"Đã đổi chế độ relay", "cache.flushed":"Đã xóa cache", "dns.started":"Bắt đầu hỏi DNS", "dns.response":"Đã nhận phản hồi DNS", "dns.error":"Lỗi / timeout DNS", "validation.observed":"Trạng thái từ resolver", "http.skipped":"Bỏ qua HTTP", "http.connecting":"Đang kết nối HTTP", "http.connected":"TCP đã kết nối website", "http.request_sent":"Đã gửi HTTP request", "http.response":"Đã nhận HTTP response", "http.error":"Lỗi HTTP", "http.finished":"Kết thúc HTTP", "branch.completed":"Nhánh đã kết thúc", "proof.started":"Bắt đầu đối chiếu A / RRSIG", "proof.observed":"Đã thu bằng chứng A / RRSIG", "proof.unavailable":"Không thu được bằng chứng bổ sung", "evidence.saved":"Đã lưu evidence", "job.completed":"Đã hoàn tất phép đo", "job.failed":"Tác vụ thất bại"};
   function motionEnabled() { return document.documentElement.dataset.motion !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches; }
   function stopPulses() {
     pulseFrames.forEach((frame, dot) => { cancelAnimationFrame(frame); dot.remove(); }); pulseFrames.clear();
@@ -218,6 +221,7 @@
   }
   function resetProgress() {
     liveVersion++; cursor = 0; seenEvents.clear(); stopPulses();
+    window.dispatchEvent(new CustomEvent("dnssec:reset"));
     $("#event-timeline").replaceChildren(); $("#timeline-status").textContent = "Chờ sự kiện";
     $("#recovery-comparison").hidden = true;
     for (const name of names) {
@@ -239,7 +243,7 @@
       summary.textContent = `${String(e.sequence).padStart(2,"0")} · ${stamp} · ${e.branch || "điều phối"} · ${labels[e.kind] || e.kind}`;
       raw.textContent = JSON.stringify(e,null,2); detail.append(summary,raw); item.append(detail); item.dataset.kind=e.kind;
       $("#event-timeline").append(item);
-      window.dispatchEvent(new CustomEvent("dnssec:event", { detail: e }));
+      window.dispatchEvent(new CustomEvent("dnssec:event", { detail: {...e,replayed:replay} }));
       $("#timeline-status").textContent = `${seenEvents.size} mốc · ${e.run_id}`;
       const branch = names.includes(e.branch) ? e.branch : null, data = e.data || {};
       if (branch==='secure' && ['dns.response','dns.error'].includes(e.kind)) $("#validation-received").classList.add('observed');
@@ -260,7 +264,7 @@
         if (e.kind === "validation.observed") $("#validation-resolver").textContent=`Resolver: ${data.rcode || "—"} · AD=${data.ad ? 1 : 0}`;
         if (e.kind === "http.connected") {
           $("#http-"+branch).classList.add("connected");
-          $("#http-"+branch+"-label").textContent=`${branch} → ${data.ip === "172.30.53.80" ? "web-good · .80" : data.ip === "172.30.53.90" ? "web-fake · .90" : data.ip} · TCP kết nối`;
+          $("#http-"+branch+"-label").textContent=`${branch} → ${data.ip === window.DNSSEC_LAB?.["web-good"] ? "web-good · .80" : data.ip === window.DNSSEC_LAB?.["web-fake"] ? "web-fake · .90" : data.ip} · TCP kết nối`;
           if (!replay) pulse("http-"+branch,false);
         }
         if (e.kind === "http.response") $("#http-"+branch+"-label").textContent += ` · HTTP ${data.status}`;
@@ -334,6 +338,7 @@
   async function start(resumeID = null) {
     if (!resumeID && $("#run").disabled) return;
     busy=true; operationError=null; clearResult(); resetProgress(); $("#evidence").open=false;
+    if(!resumeID) window.dispatchEvent(new CustomEvent("dnssec:run-start",{detail:{action:selected()}}));
     $("#run-meta").textContent=resumeID ? "Đang đọc lại cùng tác vụ" : "Đang chuẩn bị kịch bản và xóa cache";
     notice("Theo dõi các mốc thực từ worker. Đóng tab không dừng tác vụ trong lab.");
     try {
@@ -343,6 +348,7 @@
       if (!current) names.forEach(name=>resetPanel(name,"Không có kết quả mới","Xem timeline và kiểm tra lab trước khi thử lại."));
       $("#run-meta").textContent="Chưa có phép đo mới được xác nhận";
       uncertain=error.code==="CONNECTION_UNKNOWN";
+      window.dispatchEvent(new CustomEvent("dnssec:run-error",{detail:{message:error.message,code:error.code}}));
       operationError=error.message+(uncertain ? " Tác vụ có thể vẫn chạy; tải lại để nối lại cùng định danh." : "");
       notice(operationError,true);
     } finally { busy=false; updateControls(); await refresh(); if(operationError) notice(operationError,true); }
@@ -398,9 +404,10 @@
     const link = document.createElement("a"); link.href = url; link.download = current.run_id + ".json"; link.click();
     setTimeout(() => URL.revokeObjectURL(url),1000);
   });
+  window.addEventListener("dnssec:terminal-busy",({detail})=>{terminalBusy=detail;updateControls();if(!detail)refresh();});
   names.forEach(name => resetPanel(name,"Chưa có kết quả", "Chọn kịch bản rồi bấm Truy vấn và truy cập."));
   const rememberedJob=storage.get("active-job") || storage.get("last-job");
   if (rememberedJob) start(rememberedJob); else refresh();
   // One poll at a time; no synthetic data or fallback to mock when API is down.
-  setInterval(() => { if (!document.hidden && !busy) refresh(); }, 5000);
+  setInterval(() => { if (!document.hidden && !busy && !terminalBusy) refresh(); }, 5000);
 })();

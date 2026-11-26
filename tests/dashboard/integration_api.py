@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from dashboard.app import create_app, single_server
+from lab.topology import ADDRESSES
 
 
 def main():
@@ -23,7 +24,7 @@ def main():
             assert result["source"] == "live" and result["consistent"], result
             assert not result["evidence"]["collection_errors"], result["evidence"]
             plain, secure = result["results"]["plain"], result["results"]["secure"]
-            expected_ip = "172.30.53.90" if phase == "attack" else "172.30.53.80"
+            expected_ip = ADDRESSES["web-fake"] if phase == "attack" else ADDRESSES["web-good"]
             assert plain["dns"]["answers"] == [expected_ip], plain
             assert plain["http"]["connected_ip"] == expected_ip and plain["http"]["status"] == 200, plain
             assert plain["evidence"]["http_corroborated"], plain
@@ -35,12 +36,12 @@ def main():
                 assert client.get(f"/api/runs/{result['run_id']}/preview/secure").status_code == 404
                 proof = post("/api/proof")["proof"]
                 assert proof["rrsig_unchanged"]
-                assert proof["records"]["authority"]["answers"] == ["172.30.53.80"]
-                assert proof["records"]["tamper"]["answers"] == ["172.30.53.90"]
+                assert proof["records"]["authority"]["answers"] == [ADDRESSES["web-good"]]
+                assert proof["records"]["tamper"]["answers"] == [ADDRESSES["web-fake"]]
                 assert "signature crypto failed" in result["evidence"]["dns_context"], result["evidence"]["dns_context"]
             else:
                 assert secure["interpretation"] == "validated" and secure["dns"]["ad"], secure
-                assert secure["http"]["connected_ip"] == "172.30.53.80"
+                assert secure["http"]["connected_ip"] == ADDRESSES["web-good"]
                 assert secure["evidence"]["http_corroborated"]
             for branch in [plain, secure]:
                 url = branch["http"]["preview_url"]

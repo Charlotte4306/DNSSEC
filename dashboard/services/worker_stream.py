@@ -8,12 +8,12 @@ import time
 from dashboard.config import REPO_ROOT
 from dashboard.services.docker_runner import APIError
 
-KINDS={"dns.started","dns.response","dns.error","validation.observed","http.connecting","http.connected","http.request_sent","http.response","http.error","http.finished","http.skipped","branch.completed"}
+KINDS={"presentation.wait","dns.started","dns.response","dns.error","validation.observed","http.connecting","http.connected","http.request_sent","http.response","http.error","http.finished","http.skipped","branch.completed"}
 
 
 def stream_compare(run_id, on_event):
     command=["docker","compose","--project-directory",str(REPO_ROOT),"exec","-T","client",
-             "timeout","--kill-after=2s","25s","python","-u","/app/lab/api_worker.py","compare","--name","www.demo.test","--run-id",run_id,"--events"]
+             "timeout","--kill-after=2s","25s","python","-u","/app/lab/api_worker.py","compare","--name","www.demo.test","--run-id",run_id,"--events","--step-delay","1"]
     messages=queue.Queue(maxsize=64)
     stopping=threading.Event()
     with tempfile.TemporaryFile() as errors:

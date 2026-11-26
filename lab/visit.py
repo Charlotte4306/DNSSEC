@@ -1,4 +1,5 @@
 """HTTP-only stage: connect to a selected literal lab IP, not DNS yet."""
+from topology import ADDRESSES
 import argparse
 from datetime import datetime, timezone
 from http.client import HTTPConnection, HTTPException
@@ -10,8 +11,8 @@ import uuid
 
 HOST = "www.demo.test"
 TARGETS = {
-    "good": {"ip": "172.30.53.80", "site_id": "legitimate"},
-    "fake": {"ip": "172.30.53.90", "site_id": "training-fake"},
+    "good": {"ip": ADDRESSES["web-good"], "site_id": "legitimate"},
+    "fake": {"ip": ADDRESSES["web-fake"], "site_id": "training-fake"},
 }
 ALLOWED_IPS = {target["ip"] for target in TARGETS.values()}
 MAX_BODY = 1024 * 1024

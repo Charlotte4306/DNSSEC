@@ -8,6 +8,6 @@ $TTL 15
     15         ; negative cache TTL
 )
 @       IN NS ns.demo.test.
-ns      IN A 172.30.53.10
+ns      IN A 172.30.53.20
 www     IN A 172.30.53.80
 control IN A 172.30.53.80

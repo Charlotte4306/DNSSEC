@@ -1,0 +1,14 @@
+.chain-tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.chain-tabs button,.chain-commands button{font:700 13px Nunito,sans-serif;border:2px solid #e2c9f6;background:#fff;color:var(--ink);padding:9px 14px;border-radius:14px;box-shadow:none}
+.chain-tabs button[aria-selected=true]{background:#7450c9;color:#fff;border-color:#7450c9}
+.chain-explorer [hidden]{display:none!important}
+.chain-explorer .diagram-scroll svg{width:100%;height:auto;min-height:0;max-height:none;display:block}
+.chain-explorer .query-map{min-width:930px}.chain-explorer .trust-map{min-width:930px}
+.chain-explorer .node text{font-size:15px}.chain-explorer .node .node-sub{font-size:11px}
+.chain-explorer .hierarchy-node rect{fill:#f6f0ff;stroke:#c4a6e8}
+.chain-explorer .illustrative{stroke-dasharray:5 5;opacity:.75}
+.chain-explorer .http-route-label{font-size:12px}
+.chain-caption{font-size:12px;line-height:1.65;color:var(--muted);margin:10px 0 4px}
+.chain-commands{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chain-commands button:hover{background:#f3ebff}
+@media(max-width:700px){.chain-tabs button,.chain-commands button{font-size:12px;padding:8px 11px}.chain-explorer{padding-left:14px;padding-right:14px}.chain-explorer .section-line{display:flex;flex-wrap:wrap;gap:8px}.chain-caption{font-size:11px}}
