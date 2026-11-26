@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"lab"))
+from topology import ADDRESSES
 from visit import visit
 from browse import browse
 import api_worker
@@ -18,19 +19,19 @@ class ProgressTests(unittest.TestCase):
         events=[];conn=factory.return_value
         def connected(): self.assertEqual([k for k,d in events],["http.connecting"])
         conn.connect.side_effect=connected
-        conn.sock.getpeername.return_value=("172.30.53.80",80)
+        conn.sock.getpeername.return_value=(ADDRESSES["web-good"],80)
         def request(*args,**kwargs): self.assertEqual(events[-1][0],"http.connected")
         conn.request.side_effect=request
         conn.getresponse.return_value.status=200
         conn.getresponse.return_value.read.return_value=b"legitimate"
         conn.getresponse.return_value.getheader.return_value="legitimate"
-        visit("172.30.53.80","test","plain",on_event=lambda *e:events.append(e))
+        visit(ADDRESSES["web-good"],"test","plain",on_event=lambda *e:events.append(e))
         self.assertEqual([k for k,d in events],["http.connecting","http.connected","http.request_sent","http.response","http.finished"])
 
     @patch("visit.HTTPConnection")
     def test_connection_refused_never_emits_connected_or_request(self,factory):
         events=[];factory.return_value.connect.side_effect=ConnectionRefusedError("refused")
-        visit("172.30.53.80","test","plain",on_event=lambda k,d:events.append(k))
+        visit(ADDRESSES["web-good"],"test","plain",on_event=lambda k,d:events.append(k))
         self.assertEqual(events,["http.connecting","http.error","http.finished"])
 
     @patch("browse.visit")

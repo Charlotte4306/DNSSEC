@@ -1,4 +1,5 @@
 """DNS-only comparison; resolver-to-HTTP integration belongs to the next feature."""
+from topology import ADDRESSES
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -30,8 +31,8 @@ def proof():
         signatures[server] = "\n".join(lines)
     if signatures["authority"] != signatures["tamper"]: raise AssertionError("RRSIG changed")
     active = json.loads(STATE.read_text())["attack"]
-    assert records["authority"]["answers"] == ["172.30.53.80"]
-    assert records["tamper"]["answers"] == (["172.30.53.90"] if active else ["172.30.53.80"])
+    assert records["authority"]["answers"] == [ADDRESSES["web-good"]]
+    assert records["tamper"]["answers"] == ([ADDRESSES["web-fake"]] if active else [ADDRESSES["web-good"]])
     return {"records": records, "rrsig_unchanged": True,
             "rrsig_sha256": hashlib.sha256(signatures["authority"].encode()).hexdigest()}
 
@@ -41,13 +42,13 @@ def check(phase):
     assert result["mode"]["attack"] == active, result
     plain, secure = result["results"]["plain"], result["results"]["secure"]
     assert plain["rcode"] == "NOERROR" and not plain["ad"], plain
-    assert plain["answers"] == (["172.30.53.90"] if active else ["172.30.53.80"]), plain
+    assert plain["answers"] == ([ADDRESSES["web-fake"]] if active else [ADDRESSES["web-good"]]), plain
     if active:
         assert secure["rcode"] == "SERVFAIL" and not secure["answers"] and not secure["ad"], secure
     else:
-        assert secure["rcode"] == "NOERROR" and secure["ad"] and secure["answers"] == ["172.30.53.80"], secure
+        assert secure["rcode"] == "NOERROR" and secure["ad"] and secure["answers"] == [ADDRESSES["web-good"]], secure
     control = probe("control.demo.test", server="secure")
-    assert control["rcode"] == "NOERROR" and control["ad"] and control["answers"] == ["172.30.53.80"], control
+    assert control["rcode"] == "NOERROR" and control["ad"] and control["answers"] == [ADDRESSES["web-good"]], control
     tcp = probe(server="secure", tcp=True)
     assert tcp["rcode"] == secure["rcode"] and tcp["answers"] == secure["answers"] and tcp["ad"] == secure["ad"], tcp
     negative = probe("not-present.demo.test", server="secure")

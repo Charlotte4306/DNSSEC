@@ -1,7 +1,10 @@
 """Resolve with the chosen lab server, then HTTP to that exact answer IP."""
+from topology import ADDRESSES
 import argparse
 from datetime import datetime, timezone
 import json
+import math
+import time
 import re
 import uuid
 from dns_probe import probe, NAMES, SERVERS
@@ -14,13 +17,22 @@ def validate_run_id(run_id):
     return run_id
 
 
-def browse(name="www.demo.test", run_id=None, resolver="authority", on_event=None):
+def browse(name="www.demo.test", run_id=None, resolver="authority", on_event=None, step_delay=0):
     if name not in NAMES or resolver not in ["authority", "plain", "secure"]:
         raise ValueError("Unknown lab name or resolver")
+    if isinstance(step_delay,bool) or not isinstance(step_delay,(int,float)) or not math.isfinite(step_delay) or not 0<=step_delay<=2:
+        raise ValueError("step_delay must be finite and between 0 and 2 seconds")
     run_id = validate_run_id(run_id or str(uuid.uuid4()))
     started = datetime.now(timezone.utc).isoformat()
     def emit(kind, data):
         if on_event is not None: on_event(kind, data)
+    wait_ms = 0
+    def wait_for_presentation(stage):
+        nonlocal wait_ms
+        if step_delay:
+            emit("presentation.wait", {"stage":stage,"delay_ms":step_delay*1000,"reason":"presentation_pacing_not_network_latency"})
+            began=time.monotonic();time.sleep(step_delay);wait_ms+=(time.monotonic()-began)*1000
+    wait_for_presentation("before_dns")
     emit("dns.started", {"name": name, "server": SERVERS[resolver]})
     dns = probe(name, server=resolver)
     emit("dns.error" if dns["error"] else "dns.response", {key: dns.get(key) for key in ["rcode", "ad", "answers", "error", "elapsed_ms"]})
@@ -45,6 +57,7 @@ def browse(name="www.demo.test", run_id=None, resolver="authority", on_event=Non
     else:
         options = {"host": name}
         if on_event is not None: options["on_event"] = emit
+        wait_for_presentation("before_http")
         measured = visit(dns["answers"][0], run_id, resolver, **options)
         result["http"].update(measured["http"])
         http = result["http"]
@@ -54,14 +67,15 @@ def browse(name="www.demo.test", run_id=None, resolver="authority", on_event=Non
             result["stop_reason"] = "HTTP_STATUS_" + str(http["status"])
         elif http["connected_ip"] != dns["answers"][0]:
             result["stop_reason"] = "CONNECTED_IP_MISMATCH"
-        elif http["site_id"] == "training-fake" and http["connected_ip"] == "172.30.53.90":
+        elif http["site_id"] == "training-fake" and http["connected_ip"] == ADDRESSES["web-fake"]:
             result["interpretation"] = "accepted_fake"
-        elif http["site_id"] == "legitimate" and http["connected_ip"] == "172.30.53.80":
+        elif http["site_id"] == "legitimate" and http["connected_ip"] == ADDRESSES["web-good"]:
             result["interpretation"] = "validated" if resolver == "secure" else "reached_legitimate_unvalidated"
         else:
             result["stop_reason"] = "UNEXPECTED_SITE_ID"
     if not result["http"]["attempted"]:
         emit("http.skipped", {"reason": result["stop_reason"]})
+    result["presentation_pacing"] = {"step_delay_ms":step_delay*1000,"wait_ms":round(wait_ms,2)}
     result["finished_at"] = datetime.now(timezone.utc).isoformat()
     emit("branch.completed", {"interpretation": result["interpretation"], "stop_reason": result["stop_reason"]})
     return result

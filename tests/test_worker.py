@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lab"))
+from topology import ADDRESSES
 from browse import browse
 from api_worker import compare
 
@@ -20,7 +21,7 @@ class WorkerGateTests(unittest.TestCase):
     @patch("browse.visit")
     @patch("browse.probe")
     def test_secure_rejects_noerror_without_ad(self, probe, visit):
-        probe.return_value = {"error": None, "rcode": "NOERROR", "ad": False, "answers": ["172.30.53.80"]}
+        probe.return_value = {"error": None, "rcode": "NOERROR", "ad": False, "answers": [ADDRESSES["web-good"]]}
         r = browse(resolver="secure")
         self.assertEqual(r["stop_reason"], "SECURE_REQUIRES_AUTHENTICATED_DATA")
         visit.assert_not_called()
@@ -28,17 +29,17 @@ class WorkerGateTests(unittest.TestCase):
     @patch("browse.visit")
     @patch("browse.probe")
     def test_plain_fetches_exact_dns_ip(self, probe, visit):
-        probe.return_value = {"error": None, "rcode": "NOERROR", "ad": False, "answers": ["172.30.53.90"]}
+        probe.return_value = {"error": None, "rcode": "NOERROR", "ad": False, "answers": [ADDRESSES["web-fake"]]}
         visit.return_value = {"http": {"attempted": True, "status": 200, "error": None,
-            "site_id": "training-fake", "connected_ip": "172.30.53.90"}}
+            "site_id": "training-fake", "connected_ip": ADDRESSES["web-fake"]}}
         r = browse(run_id="unit-fake", resolver="plain")
-        visit.assert_called_once_with("172.30.53.90", "unit-fake", "plain", host="www.demo.test")
+        visit.assert_called_once_with(ADDRESSES["web-fake"], "unit-fake", "plain", host="www.demo.test")
         self.assertEqual(r["interpretation"], "accepted_fake")
 
     @patch("browse.visit")
     @patch("browse.probe")
     def test_http_failure_keeps_successful_dns_result(self, probe, visit):
-        probe.return_value = {"error": None, "rcode": "NOERROR", "ad": True, "answers": ["172.30.53.80"]}
+        probe.return_value = {"error": None, "rcode": "NOERROR", "ad": True, "answers": [ADDRESSES["web-good"]]}
         visit.return_value = {"http": {"attempted": True, "status": None, "error": "refused"}}
         r = browse(resolver="secure")
         self.assertEqual(r["dns"]["rcode"], "NOERROR")
@@ -63,10 +64,10 @@ class WorkerGateTests(unittest.TestCase):
     @patch("browse.probe")
     def test_blocked_run_does_not_reuse_previous_page(self, probe, visit):
         probe.side_effect = [
-            {"error": None, "rcode": "NOERROR", "ad": True, "answers": ["172.30.53.80"]},
+            {"error": None, "rcode": "NOERROR", "ad": True, "answers": [ADDRESSES["web-good"]]},
             {"error": None, "rcode": "SERVFAIL", "ad": False, "answers": []}]
         visit.return_value = {"http": {"status": 200, "error": None, "body": "old page",
-            "site_id": "legitimate", "connected_ip": "172.30.53.80"}}
+            "site_id": "legitimate", "connected_ip": ADDRESSES["web-good"]}}
         first = browse(resolver="secure")
         second = browse(resolver="secure")
         self.assertEqual(first["http"]["body"], "old page")

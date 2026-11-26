@@ -4,6 +4,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lab"))
+from topology import ADDRESSES
 from dns_probe import probe
 from browse import browse
 
@@ -15,7 +16,7 @@ class DNSIntegrationTests(unittest.TestCase):
                 r = probe(tcp=tcp)
                 self.assertIsNone(r["error"])
                 self.assertEqual(r["rcode"], "NOERROR")
-                self.assertEqual(r["answers"], ["172.30.53.80"])
+                self.assertEqual(r["answers"], [ADDRESSES["web-good"]])
                 self.assertTrue(r["aa"])
                 self.assertFalse(r["ad"])
 
