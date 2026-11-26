@@ -114,7 +114,9 @@ class LabService:
         proof = None
         try:
             if emit: emit("proof.started")
-            proof = {"source": "live", "requested_at": now(), "data": self.runner.proof()}
+            data = self.runner.proof()
+            self.validate_proof(data)
+            proof = {"source": "live", "requested_at": now(), "data": data}
         except APIError as exc:
             errors.append({"source": "proof", "code": exc.code, "message": exc.message})
         after = self.runner.snapshot()
@@ -185,29 +187,61 @@ class LabService:
             if not condition:
                 raise ValueError("Worker schema mismatch")
         try:
+            require(isinstance(worker, dict))
+            require(isinstance(worker.get("results"), dict))
             require(worker["run_id"] == run_id and worker["target"] == TARGET)
             require(type(worker["consistent"]) is bool)
             require(set(worker["results"]) == {"plain", "secure"})
             require(isinstance(worker["scenario_before"], dict) and isinstance(worker["scenario_after"], dict))
             for branch, measured in worker["results"].items():
+                require(isinstance(measured, dict))
+                require(isinstance(measured.get("dns"), dict))
+                require(isinstance(measured.get("http"), dict))
                 require(measured["run_id"] == run_id and measured["branch_id"] == measured["resolver"] == branch)
                 require(measured["dns"]["name"] == TARGET)
                 require(isinstance(measured["dns"]["answers"], list))
+                require(all(isinstance(answer, str) for answer in measured["dns"]["answers"]))
+                require(measured["dns"]["ad"] is None or type(measured["dns"]["ad"]) is bool)
+                for key in ["rcode", "error"]:
+                    require(measured["dns"][key] is None or isinstance(measured["dns"][key], str))
                 require(type(measured["http"]["attempted"]) is bool)
                 require(type(measured["http"]["request_sent"]) is bool)
                 require(isinstance(measured["interpretation"], str))
                 for key in ["status", "site_id", "connected_ip", "body", "error"]:
                     require(key in measured["http"])
+                for key in ["site_id", "connected_ip", "body", "error"]:
+                    require(measured["http"][key] is None or isinstance(measured["http"][key], str))
+                status = measured["http"]["status"]
+                require(status is None or (type(status) is int and 100 <= status <= 599))
                 if not measured["http"]["attempted"]:
                     require(measured["http"]["body"] is None and measured["http"]["status"] is None
                             and measured["http"]["connected_ip"] is None and not measured["http"]["request_sent"])
         except (KeyError, TypeError, ValueError) as exc:
             raise APIError("INVALID_WORKER_OUTPUT", "Kết quả worker không khớp lần chạy hoặc schema.", 502) from exc
 
+    @staticmethod
+    def validate_proof(proof):
+        # Proof is supplementary evidence, but malformed JSON must never be
+        # treated as a successful observation or crash a measured run.
+        try:
+            if not isinstance(proof, dict) or type(proof.get("rrsig_unchanged")) is not bool:
+                raise ValueError("Invalid proof metadata")
+            records = proof["records"]
+            if not isinstance(records, dict) or set(records) != {"authority", "tamper"}:
+                raise ValueError("Invalid proof sources")
+            for record in records.values():
+                if (not isinstance(record, dict) or not isinstance(record.get("raw"), str)
+                    or not isinstance(record.get("answers"), list)
+                    or not all(isinstance(answer, str) for answer in record["answers"])):
+                    raise ValueError("Invalid proof record")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise APIError("INVALID_PROOF_OUTPUT", "Dữ liệu proof không đúng schema.", 502) from exc
+
     def proof(self):
         def operation():
             before = self.runner.snapshot()
             proof = self.runner.proof()
+            self.validate_proof(proof)
             after = self.runner.snapshot()
             if before != after:
                 raise APIError("MODE_CHANGED", "Mode đã đổi trong lúc lấy bằng chứng.", 409)

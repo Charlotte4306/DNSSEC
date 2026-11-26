@@ -97,6 +97,21 @@ class JobTests(unittest.TestCase):
         result=self.client.get(value["result_url"]).json
         self.assertFalse(result["results"]["secure"]["http"]["attempted"])
 
+    def test_bad_supplementary_proof_preserves_measurement_and_records_missing_evidence(self):
+        with patch.object(self.runner, "proof", return_value=[]):
+            value = self.wait(self.start()["job_id"])
+        self.assertEqual(value["status"], "completed", value)
+        response = self.client.get(value["result_url"])
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json["results"]["secure"]["dns"]["ad"])
+        self.assertIsNone(response.json["evidence"]["proof"])
+        self.assertEqual(response.json["evidence"]["collection_errors"][0]["code"], "INVALID_PROOF_OUTPUT")
+        self.assertIn("proof.unavailable", [e["kind"] for e in value["events"]])
+        self.assertNotIn("proof.observed", [e["kind"] for e in value["events"]])
+        saved = next(e for e in value["events"] if e["kind"] == "evidence.saved")
+        self.assertFalse(saved["data"]["complete"])
+        self.assertFalse(self.app.extensions["lab"].busy)
+
     def test_corruption_rejected_in_memory_and_after_restart(self):
         value=self.wait(self.start()["job_id"])
         journal=self.jobs.folder(value["job_id"])/"events.jsonl"

@@ -46,6 +46,7 @@ def stream_compare(run_id, on_event):
                 if not line: break
                 if len(line)>8*1024*1024: raise ValueError("NDJSON line too large")
                 record=json.loads(line.decode("utf-8"))
+                if not isinstance(record,dict): raise ValueError("NDJSON record must be an object")
                 if record.get("run_id")!=run_id: raise ValueError("Different run_id in event stream")
                 if result is not None: raise ValueError("Unexpected data after terminal result")
                 if record.get("type")=="event":
@@ -54,19 +55,30 @@ def stream_compare(run_id, on_event):
                     count+=1
                     if count>128: raise ValueError("Too many worker events")
                     on_event(record)
-                elif record.get("type")=="result": result=record["result"]
+                elif record.get("type")=="result":
+                    if not isinstance(record.get("result"),dict): raise ValueError("Worker result must be an object")
+                    result=record["result"]
                 else: raise ValueError("Invalid stream record")
             exit_code=process.wait(timeout=5)
             if exit_code in {124,137}: raise APIError("WORKER_TIMEOUT","Worker bị dừng sau giới hạn thời gian.",504)
             if exit_code not in {0,1} or result is None: raise ValueError("No valid terminal worker result")
             return result
+        except subprocess.TimeoutExpired as exc:
+            raise APIError("WORKER_TIMEOUT","Worker không kết thúc trong thời hạn.",504) from exc
         except (ValueError,KeyError,TypeError,UnicodeError) as exc:
             raise APIError("INVALID_WORKER_OUTPUT","Luồng sự kiện worker không hợp lệ.",502) from exc
         finally:
             stopping.set()
-            if process.poll() is None:
-                process.terminate()
-                try: process.wait(timeout=3)
-                except subprocess.TimeoutExpired: process.kill();process.wait(timeout=3)
-            reader.join(timeout=2)
-            process.stdout.close()
+            try:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=3)
+            except subprocess.TimeoutExpired as exc:
+                raise APIError("WORKER_TIMEOUT","Không dừng được worker trong thời hạn.",504) from exc
+            finally:
+                reader.join(timeout=2)
+                process.stdout.close()

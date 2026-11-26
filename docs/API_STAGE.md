@@ -192,6 +192,6 @@ chính nhánh đó theo GitFlow đã cập nhật.
 POST /api/run tự lấy proof trong lock và lưu proof.json nếu thu được; mỗi run
 mới có checksums.json. GET /api/runs/<id>/integrity trả verified/status/tập tệp,
 HTTP 200 chỉ nghĩa là trả được kết quả kiểm tra, phải đọc verified. Run mới bị
-đổi/mất artifact sẽ bị GET result/preview từ chối 409 EVIDENCE_CORRUPT. Run cũ
-không có manifest vẫn đọc được nhưng integrity là unavailable, không được coi
-là đã xác minh. Chi tiết ở [EVIDENCE_STAGE.md](EVIDENCE_STAGE.md).
+đổi/mất artifact sẽ bị GET result/preview từ chối 409 EVIDENCE_CORRUPT. Run
+thiếu manifest (kể cả run cũ) cũng bị từ chối; endpoint integrity vẫn trả
+unavailable/verified=false để chẩn đoán. Chi tiết ở [EVIDENCE_STAGE.md](EVIDENCE_STAGE.md).

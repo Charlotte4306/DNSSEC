@@ -90,8 +90,9 @@ API chỉ kiểm tra tên tệp trong allowlist, không cho manifest đọc đư
 result và preview trả 409 EVIDENCE_CORRUPT. Result được xuất bản sau khi các tệp
 và manifest đã ghi xong; thư mục ghi dở không được coi là một run hoàn thành.
 
-Run cũ trước feature không có manifest vẫn đọc được để tương thích, nhưng
-integrity báo unavailable/verified=false, audit không coi là đã xác minh.
+Run thiếu manifest, kể cả dữ liệu cũ, bị API result/preview từ chối với
+409 EVIDENCE_CORRUPT. Endpoint integrity vẫn trả unavailable/verified=false;
+audit không coi là đã xác minh. Không tự tạo lại manifest cho dữ liệu cũ.
 
 ## Audit offline
 
