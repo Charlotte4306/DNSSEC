@@ -29,7 +29,7 @@
   let camera={x:0,z:0,scale:1},yaw=-.45,tilt=.5,zoom=1,tween=null;
   const livePulseDuration=350;
   const duration=12000,canMove=()=>!reduced.matches&&document.documentElement.dataset.motion!=='off';
-  const visible=()=>!document.querySelector('#simulation-diagram').hidden&&document.documentElement.dataset.screen!=='terminal'&&!document.hidden;
+  const visible=()=>!document.querySelector('#simulation-diagram').hidden&&document.documentElement.dataset.screen==='simulation'&&!document.hidden;
   function el(tag,attrs={},text){const node=document.createElementNS(NS,tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);if(text!==undefined)node.textContent=text;return node;}
   function project(x,z,h=0){const dx=x-camera.x,dz=z-camera.z,rx=dx*Math.cos(yaw)-dz*Math.sin(yaw),rz=dx*Math.sin(yaw)+dz*Math.cos(yaw),s=camera.scale*zoom;return{x:450+rx*s,y:300+(rz*Math.sin(tilt)-h*Math.cos(tilt))*s,depth:rz*Math.cos(tilt)+h*Math.sin(tilt)};}
   function pt(p){return p.x.toFixed(2)+','+p.y.toFixed(2);}
@@ -131,7 +131,7 @@
   svg.addEventListener('pointerup',release);svg.addEventListener('pointercancel',release);
   $('#sim3d-fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement===root)await document.exitFullscreen();else await root.requestFullscreen();}catch{$('#sim3d-node-note').textContent='Trình duyệt chưa hỗ trợ toàn màn hình; bạn vẫn có thể dùng nút phóng lớn góc nhìn.';}});
   document.addEventListener('fullscreenchange',()=>{const full=document.fullscreenElement===root;$('#sim3d-fullscreen').textContent=full?'Thu gọn':'Phóng to';svg.setAttribute('viewBox',full?'0 50 900 440':'0 0 900 540');});
-  $('#sim3d-to-lab').addEventListener('click',async()=>{pause();if(document.fullscreenElement===root)await document.exitFullscreen();document.querySelector('.controls').scrollIntoView({behavior:canMove()?'smooth':'instant',block:'center'});const run=document.querySelector('#run'),target=run.disabled?document.querySelector('#lab-title'):run;if(target!==run)target.tabIndex=-1;target.focus({preventScroll:true});});
+  $('#sim3d-to-lab').addEventListener('click',async()=>{pause();if(document.fullscreenElement===root)await document.exitFullscreen();window.DNSSEC_NAVIGATE('#lab');document.querySelector('.controls').scrollIntoView({behavior:canMove()?'smooth':'instant',block:'center'});const run=document.querySelector('#run'),target=run.disabled?document.querySelector('#lab-title'):run;if(target!==run)target.tabIndex=-1;target.focus({preventScroll:true});});
   function onMotion(){if(!canMove()){if(viewMode==='live')flushLive();pause();tween=null;camera={...(viewMode==='live'?scenes[0]:scenes[index]).camera};staticKey='';draw();}sync();}
   new MutationObserver(onMotion).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});reduced.addEventListener('change',onMotion);
   function onView(){if(!visible()){pause();if(viewMode==='live')flushLive();}else draw();}
@@ -326,7 +326,7 @@
   document.querySelectorAll('input[name=scenario]').forEach(radio=>radio.addEventListener('change',()=>{$('#sim3d-scenario').value=document.querySelector('input[name=scenario]:checked').value;}));
   addEventListener('dnssec:state',({detail})=>{liveLocked=detail.locked||!detail.ready;$('#sim3d-run-live').disabled=liveLocked;$('#sim3d-run-live').title=liveLocked?'Lab đang bận hoặc chưa sẵn sàng':'Chạy một job DNS → HTTP mới, dùng chung với Overview';$('#sim3d-scenario').disabled=detail.locked;});
   addEventListener('dnssec:reset',clearLive);
-  addEventListener('dnssec:run-start',({detail})=>{setMode('live');live.status='starting';live.action=detail.action;touch();draw();if(!document.fullscreenElement)root.scrollIntoView({behavior:'instant',block:'start'});});
+  addEventListener('dnssec:run-start',({detail})=>{setMode('live');live.status='starting';live.action=detail.action;touch();draw();if(visible()&&!document.fullscreenElement)root.scrollIntoView({behavior:'instant',block:'start'});});
   addEventListener('dnssec:event',({detail})=>receiveLive(detail));
   addEventListener('dnssec:result',({detail:result})=>{
     if(result.source!=='live'||!result.results?.plain||!result.results?.secure)return;
@@ -343,7 +343,7 @@
     if($('#sim3d-replay-live').disabled)return;
     const old=live,events=[...recorded];live=emptyLive();live.runId=old.runId;live.result=old.result;live.replaying=true;live.status='running';liveQueue=events.map(e=>({...e,replayed:false}));livePulse=null;touch();drainLive();
   });
-  $('#sim3d-open-evidence').addEventListener('click',async()=>{if(document.fullscreenElement===root)await document.exitFullscreen();const evidence=document.querySelector('#evidence');evidence.open=true;evidence.scrollIntoView({behavior:'instant',block:'start'});});
+  $('#sim3d-open-evidence').addEventListener('click',async()=>{if(document.fullscreenElement===root)await document.exitFullscreen();window.DNSSEC_NAVIGATE('#evidence');const evidence=document.querySelector('#evidence');evidence.open=true;evidence.scrollIntoView({behavior:'instant',block:'start'});});
 
   setMode('live');
 })();

@@ -81,9 +81,9 @@
     }), {threshold:.15});
     document.querySelectorAll("[data-reveal]").forEach(el => reveal.observe(el));
     const navigation = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (!entry.isIntersecting) return;
+      if (!entry.isIntersecting || document.documentElement.dataset.screen !== "overview") return;
       document.querySelectorAll(".nav-link").forEach(link => {
-        if (link.hash === "#"+entry.target.id) link.setAttribute("aria-current","location");
+        if (link.classList.contains("overview-nav")) link.setAttribute("aria-current","page");
         else link.removeAttribute("aria-current");
       });
     }), {rootMargin:"-15% 0px -45% 0px", threshold:0});

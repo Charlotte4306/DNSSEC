@@ -29,9 +29,8 @@
 <header class="masthead">
   <a class="identity" href="#story" aria-label="DNSSEC Visual Lab, đầu trang"><span class="brand-symbol" aria-hidden="true">↳</span><span>DNSSEC<span class="brand-sub"> / visual lab</span></span></a>
   <nav aria-label="Điều hướng trang">
-    <a href="#story" class="nav-link" aria-label="Khám phá"><span data-scramble aria-hidden="true">Khám phá</span></a>
-    <a href="#scenarios" class="nav-link" aria-label="Kịch bản"><span data-scramble aria-hidden="true">Kịch bản</span></a>
-    <a href="#lab" class="nav-link nav-lab">Vào lab <span aria-hidden="true">↗</span></a>
+    <a href="#story" class="nav-link overview-nav">Overview</a>
+    <a href="#/simulation" class="nav-link simulation-nav">Mô phỏng 3D</a>
     <a href="#/terminal" class="nav-link terminal-nav">Terminal</a>
   </nav>
   <button id="motion-toggle" class="motion-toggle" aria-pressed="true">Hiệu ứng bật</button>
@@ -98,7 +97,8 @@
     </section>
   <section class="topology chain-explorer" aria-labelledby="flow-heading">
     <div class="section-line"><h2 id="flow-heading">Đường đi của truy vấn</h2><span>Client ↔ resolver: mốc worker · upstream: cấu trúc minh họa</span></div>
-    <div class="chain-tabs" role="tablist" aria-label="Cách xem hệ thống DNSSEC"><button type="button" role="tab" id="query-tab" aria-selected="true" aria-controls="query-diagram">Đường truy vấn</button><button type="button" role="tab" id="trust-tab" aria-selected="false" aria-controls="trust-diagram" tabindex="-1">Chuỗi tin cậy</button><button type="button" role="tab" id="simulation-tab" aria-selected="false" aria-controls="simulation-diagram" tabindex="-1">Mô phỏng 3D</button></div>
+    <div class="chain-tabs" role="tablist" aria-label="Cách xem hệ thống DNSSEC"><button type="button" role="tab" id="query-tab" aria-selected="true" aria-controls="query-diagram">Đường truy vấn</button><button type="button" role="tab" id="trust-tab" aria-selected="false" aria-controls="trust-diagram" tabindex="-1">Chuỗi tin cậy</button></div>
+    <a href="#/simulation" id="simulation-tab" class="chain-simulation-link">Mở màn hình mô phỏng 3D ↗</a>
     <div id="query-diagram" role="tabpanel" aria-labelledby="query-tab">
     <div class="diagram-scroll"><svg class="query-map" viewBox="0 0 1160 315" role="img" aria-labelledby="svg-title svg-desc">
       <title id="svg-title">Client, hai resolver, root, test, relay, BIND và website</title><desc id="svg-desc">Khi cache lạnh, resolver hỏi root, test rồi zone demo.test qua relay. Root và TLD trả chỉ dẫn cho resolver, không chuyển tiếp truy vấn thay resolver. HTTP là kết nối riêng từ client đến website.</desc>
@@ -140,7 +140,6 @@
       <div class="chain-commands" aria-label="Mở truy vấn tự nhập trong terminal"><button type="button" data-terminal-command="dig @root . DNSKEY +dnssec">Khóa root</button><button type="button" data-terminal-command="dig @root test. DS +dnssec">DS ở root</button><button type="button" data-terminal-command="dig @tld demo.test. DS +dnssec">DS ở test.</button><button type="button" data-terminal-command="dig @authority demo.test. DNSKEY +dnssec">Khóa demo.test</button></div>
       <p class="chain-caption">Các nút mở Terminal và điền lệnh. Chỉ chạy khi bạn nhấn Enter.</p>
     </div>
-    {% include "partials/simulation_3d.html" %}
     <div id="node-tip" class="node-tooltip" hidden></div>
     <div class="validation-steps" aria-label="Các mốc xác thực quan sát được"><span id="validation-received">Nhận DNS: chờ</span><span id="validation-resolver">AD / SERVFAIL: chờ</span><span id="validation-proof">A / RRSIG / log: chờ</span></div>
     <div class="route-summary" id="route-summary">Chọn kịch bản rồi truy vấn để xem DNS quyết định bước HTTP. Nút chọn chưa đổi relay.</div>
@@ -187,6 +186,10 @@
 <pre id="json">{}</pre><div id="proof-result" hidden><h3>Đối chiếu bổ sung từ authority và relay</h3><p id="proof-note"></p><pre id="proof-json"></pre></div></div></details>
     <footer><p>Trust anchor root lab (. -> test. -> demo.test). HTTP trong mạng lab. Relay mô phỏng sửa phản hồi, không phải khai thác Kaminsky.</p><a class="back-top" href="#story">Về đầu trang <span aria-hidden="true">↑</span></a></footer>
   </section>
+</main>
+<main id="simulation-view" class="simulation-page section-shell" aria-labelledby="simulation-title" hidden inert>
+  <header class="simulation-page-heading"><div><h1 id="simulation-title" tabindex="-1">Mô phỏng 3D</h1><p>Truy vấn thật, quá trình thiết lập và các cảnh học cơ chế trong cùng một lab.</p></div><a href="#lab" class="text-link">Về Overview ↗</a></header>
+  {% include "partials/simulation_3d.html" %}
 </main>
 <main id="terminal-view" class="terminal-page section-shell" aria-labelledby="terminal-title" hidden inert>
   <div class="terminal-heading"><div><h1 id="terminal-title" tabindex="-1">Terminal lab</h1><p>Tự nhập lệnh, xem phản hồi thật của hệ thống DNSSEC đang chạy.</p></div><a href="#lab" class="text-link">Về overview ↗</a></div>

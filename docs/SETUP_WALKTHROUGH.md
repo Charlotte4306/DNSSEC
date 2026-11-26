@@ -1,8 +1,10 @@
+> Màn hình mới: chọn **Mô phỏng 3D** trên thanh điều hướng hoặc mở `/#/simulation`. Ứng dụng có Overview, Mô phỏng 3D và Terminal. Link `/#simulation-diagram` cũ vẫn mở màn hình 3D. Chuyển màn hình không tạo truy vấn; chạy từ Overview giữ nguyên màn hình kết quả.
+
 # Xem quá trình thiết lập DNSSEC
 
 ## Vị trí và cách dùng
 
-Ứng dụng vẫn có hai màn hình: **Overview** và **Terminal**. Trong Overview, mở **Mô phỏng 3D → Thiết lập DNSSEC**. Chọn từng bước; dùng **Phóng to** khi trình chiếu. Không cần dựng lại lab hay tạo lại khóa để xem.
+Ứng dụng có ba màn hình. Mở **Mô phỏng 3D → Thiết lập DNSSEC**. Chọn từng bước; dùng **Phóng to** khi trình chiếu. Không cần dựng lại lab hay tạo lại khóa để xem.
 
 1. **Dựng các zone:** root riêng `.`, `test.`, `demo.test.`, SOA serial, NS và glue đọc từ các file zone đã ký.
 2. **Chuẩn bị khóa:** DNSKEY công khai của cả ba zone, flags 257/256, algorithm 13 và key tag. Có nhật ký khớp artifact thì ghi rõ khóa được tạo hay dùng lại; không có thì chỉ xác nhận khóa đang tồn tại.

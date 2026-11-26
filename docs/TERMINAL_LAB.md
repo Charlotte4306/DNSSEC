@@ -1,8 +1,9 @@
 # Overview cũ và Terminal tự nhập
 
-Ứng dụng có hai màn hình:
+Ứng dụng có ba màn hình:
 
 - **Overview**: giữ nguyên trang cũ, gồm giới thiệu, kịch bản, sơ đồ, hai panel kết quả, replay và bằng chứng. Các anchor `#story`, `#scenarios`, `#lab` vẫn hoạt động như trước.
+- **Mô phỏng 3D**: màn hình riêng tại `/#/simulation`, giữ truy vấn thật, thiết lập DNSSEC và học cơ chế. Chuyển màn hình không tạo phép đo.
 - **Terminal**: chọn Terminal trên thanh điều hướng hoặc mở `/#/terminal`. Tự nhập lệnh trong ô `lab:~$`, Enter để chạy. Kết quả và trạng thái lab dùng chung với Overview; chuyển màn hình không chạy thêm phép đo.
 
 ## Chạy local
