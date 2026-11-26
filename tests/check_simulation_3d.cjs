@@ -1,0 +1,42 @@
+const {chromium}=require('playwright');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const base=process.env.LAB_URL||'http://127.0.0.1:18767';const out=process.env.SIM_ARTIFACTS||path.join(require('node:os').tmpdir(),'dnssec-3d-review');fs.mkdirSync(out,{recursive:true});
+(async()=>{const b=await chromium.launch({channel:'msedge'});try{
+ const p=await b.newPage({viewport:{width:1366,height:900}});p.setDefaultTimeout(15000);const errors=[];let posts=0;
+ p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST')posts++;});await p.clock.install();
+ await p.goto(base+'/#lab');await p.locator('#simulation-tab').click();await p.locator('#sim3d-lesson-mode').click();await p.clock.runFor(600);
+ assert(await p.locator('#simulation-diagram').isVisible());assert(await p.locator('#query-diagram').isHidden());
+ assert.equal(await p.locator('.sim3d-chapters button').count(),6);assert.equal(await p.locator('.sim-cube').count(),9);
+ for(let i=0;i<6;i++){
+  await p.locator(`[data-scene="${i}"]`).click();await p.clock.runFor(500);
+  assert.equal(await p.locator(`[data-scene="${i}"]`).getAttribute('aria-current'),'step');
+  await p.locator('#sim3d-seek').evaluate((el,i)=>{el.value=i===4?'950':'500';el.dispatchEvent(new Event('input',{bubbles:true}));},i);
+  await p.locator('#sim3d').screenshot({path:path.join(out,`scene-${i+1}.png`)});
+ }
+ assert.equal(posts,0,'illustration never POSTs to the lab');
+ await p.locator('[data-scene="0"]').click();await p.clock.runFor(500);
+ const polygon=await p.locator('.sim-cube[data-machine="authority"] polygon').last().getAttribute('points');
+ await p.locator('#sim3d-zoom-in').click();assert.notEqual(await p.locator('.sim-cube[data-machine="authority"] polygon').last().getAttribute('points'),polygon);
+ await p.locator('#sim3d-reset').click();assert.equal(await p.locator('.sim-cube[data-machine="authority"] polygon').last().getAttribute('points'),polygon);
+ await p.locator('.sim-cube[data-machine="root"]').press('Enter');assert.match(await p.locator('#sim3d-node-note').textContent(),/Trust anchor/);
+ await p.locator('.sim-cube[data-machine="authority"]').click();assert.match(await p.locator('#sim3d-node-note').textContent(),/KSK\/ZSK/);
+ await p.locator('#sim3d-seek').evaluate(el=>{el.value='990';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await p.locator('#sim3d-play').click();await p.clock.runFor(500);assert.equal(await p.locator('[data-scene="1"]').getAttribute('aria-current'),'step');
+ await p.locator('#query-tab').click();assert.equal(await p.locator('#sim3d-play').textContent(),'Phát mô phỏng','leaving tab pauses tour');
+ await p.locator('#simulation-tab').click();await p.locator('[data-scene="5"]').click();await p.clock.runFor(500);
+ await p.locator('#sim3d-seek').evaluate(el=>{el.value='990';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await p.locator('#sim3d-play').click();await p.clock.runFor(500);assert.equal(await p.locator('#sim3d-play').textContent(),'Phát lại từ đầu');
+ await p.clock.resume();await p.emulateMedia({reducedMotion:'reduce'});await p.waitForTimeout(300);assert(await p.locator('#sim3d-play').isDisabled());
+ await p.locator('[data-scene="4"]').click();await p.locator('#sim3d-seek').evaluate(el=>{el.value='950';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ assert.match(await p.locator('#sim3d-annotations').textContent(),/SERVFAIL/);assert.match(await p.locator('#sim3d-caption').textContent(),/dừng trước HTTP/);
+ await p.emulateMedia({reducedMotion:'no-preference'});await p.clock.runFor(50);
+ await p.setViewportSize({width:1366,height:768});await p.locator('#sim3d-fullscreen').click();await p.clock.runFor(400);
+ assert(await p.evaluate(()=>document.fullscreenElement?.id==='sim3d'));assert(await p.locator('#sim3d-play').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'play control remains visible fullscreen');await p.screenshot({path:path.join(out,'fullscreen-1366.png')});
+ await p.evaluate(()=>document.exitFullscreen());
+ await p.setViewportSize({width:390,height:844});await p.locator('#sim3d').screenshot({path:path.join(out,'mobile.png'),style:'.masthead,.skip-link{visibility:hidden!important}'});
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no mobile page overflow');
+ await p.goto(base+'/#simulation-diagram');assert(await p.locator('#simulation-diagram').isVisible(),'direct link selects 3D');
+ await p.locator('#sim3d-fullscreen').click();await p.locator('#sim3d-to-lab').click();await p.waitForFunction(()=>!document.fullscreenElement);
+ assert(await p.evaluate(()=>['run','lab-title'].includes(document.activeElement.id)),'return to real lab focuses a usable control or heading');
+ assert.equal(posts,0,'all 3D controls, selection, camera and playback stay local');assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({result:'PASS',scenes:6,posts,checks:['camera-zoom-reset','node-keyboard-click','auto-next','pause-on-hide','finite-last-scene','reduced-motion','fullscreen','mobile'],screenshots:out}));
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

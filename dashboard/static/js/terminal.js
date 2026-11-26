@@ -2,7 +2,10 @@
 (() => {
   const output=document.querySelector('#terminal-output'),input=document.querySelector('#terminal-input'),status=document.querySelector('#terminal-status'),submit=document.querySelector('#terminal-submit');
   let busy=false,locked=true,uncertain=false,entries=[],history=[],cursor=0,draft='';
-  const help=`Tự nhập lệnh DNS trong zone demo.test:
+  const help=`Tự nhập lệnh DNS trong root / test. / demo.test.:
+dig @root . DNSKEY +dnssec
+dig @root test. DS +dnssec
+dig @tld demo.test. DS +dnssec
 dig @secure www.demo.test A +dnssec
 dig @plain www.demo.test A +short
 dig @relay www.demo.test A +dnssec +multi
@@ -11,13 +14,13 @@ dig @secure www.demo.test A +dnssec +cdflag
 dig @secure not-present.demo.test A +dnssec
 logs secure tamper --tail 40
 
-Resolver: @secure / @plain / @relay / @authority, hoặc IP lab tương ứng.
+Resolver: @root / @tld / @secure / @plain / @relay / @authority, hoặc IP lab tương ứng.
 Loại: A AAAA DNSKEY RRSIG DS NSEC NSEC3 SOA NS TXT CNAME MX ANY CAA SRV PTR HTTPS.
 Tùy chọn: +dnssec +nodnssec +tcp +notcp +cdflag +nocdflag +short +noshort
 +multi +nomulti +norecurse +recurse +noall +all +answer +noanswer
 +comments +nocomments +stats +nostats +authority +noauthority
 +additional +noadditional +question +noquestion +rrcomments +ttlunits.
-logs [secure plain tamper authority web-good web-fake] --tail 1..200
+logs [root tld secure plain tamper authority web-good web-fake] --tail 1..200
 help / history / clear là lệnh tại trình duyệt.
 ↑ / ↓: lịch sử; Enter: chạy; Ctrl+L: xóa màn hình.
 Mỗi lệnh hoàn tất mới hiển thị đầu ra. Shell đầy đủ dùng SSH riêng.`;
@@ -65,6 +68,7 @@ Mỗi lệnh hoàn tất mới hiển thị đầu ra. Shell đầy đủ dùng 
   addEventListener('dnssec:state',({detail})=>{locked=detail.locked||!detail.ready;if(!busy&&!locked)uncertain=false;controls();if(!busy&&!uncertain)status.textContent=locked?'Lab chưa sẵn sàng hoặc đang có tác vụ. Có thể nhập help để xem hướng dẫn.':'Sẵn sàng · tự nhập lệnh DNS để kiểm chứng lab.';});
   document.querySelector('#terminal-clear').addEventListener('click',()=>{entries=[];render();input.focus();});
   document.querySelector('#terminal-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(output.innerText);status.textContent='Đã sao chép đầu ra.';}catch{status.textContent='Chọn chữ trong terminal để sao chép.';}});
+  addEventListener('dnssec:terminal-command',({detail})=>{input.value=detail;input.focus({preventScroll:true});status.textContent='Lệnh đã điền. Nhấn Enter để chạy truy vấn mới.';});
   controls();render();
 })();
 

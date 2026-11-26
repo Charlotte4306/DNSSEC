@@ -15,6 +15,7 @@
   const moving = () => document.documentElement.dataset.motion !== "off" && !reduced.matches;
 
   const COLOR = { query: "#93d5ff", signed: "#7fdcaa", tampered: "#ff8ec7", http: "#b39af2", httpBad: "#e0668c" };
+  const LAB = window.DNSSEC_LAB || {"web-good":"172.30.53.80","web-fake":"172.30.53.90"};
   const REAL_MS = 200, DEMO_MS = 90;
   const LANE = {
     plain: { client: "clientP", out: "cp", mid: "pa", toNet: "hpc" },
@@ -26,10 +27,10 @@
     plain: { x: 320, y: 40, w: 236, h: 152, cap: 3, kind: "monitor", label: "Resolver thường", sub: "unbound plain · .40" },
     bind: { x: 900, y: 40, w: 292, h: 152, cap: 3, kind: "server", label: "Server DNS", sub: "BIND · hop minh họa" },
     attacker: { x: 600, y: 186, w: 240, h: 168, cap: 3, kind: "laptop", label: "Máy tấn công", sub: "relay .20 · hop minh họa" },
-    good: { x: 900, y: 214, w: 292, h: 132, cap: 2, kind: "server", label: "Web thật", sub: "172.30.53.80" },
+    good: { x: 900, y: 214, w: 292, h: 132, cap: 2, kind: "server", label: "Web thật", sub: LAB["web-good"] },
     clientS: { x: 40, y: 316, w: 236, h: 164, cap: 3, kind: "laptop", label: "Máy khách · có DNSSEC", sub: "trình duyệt + curl" },
     secure: { x: 320, y: 330, w: 236, h: 152, cap: 3, kind: "monitor", label: "Resolver DNSSEC", sub: "unbound secure · .30" },
-    fake: { x: 900, y: 368, w: 292, h: 132, cap: 2, kind: "server", label: "Web giả", sub: "172.30.53.90" },
+    fake: { x: 900, y: 368, w: 292, h: 132, cap: 2, kind: "server", label: "Web giả", sub: LAB["web-fake"] },
   };
   const screens = {};
   const nodeOf = name => document.querySelector("#rp-" + name);
@@ -256,7 +257,7 @@
     if (e.kind === "dns.response") {
       const answers = Array.isArray(data.answers) ? data.answers.filter(a=>typeof a === "string") : [];
       const rcode = data.rcode || "chưa rõ", authenticated = secure && data.ad === true;
-      const fake = answers.includes("172.30.53.90"), failed = rcode === "SERVFAIL";
+      const fake = answers.includes(LAB["web-fake"]), failed = rcode === "SERVFAIL";
       const tone = failed || fake ? "bad" : authenticated ? "good" : "neutral";
       const answer = answers.length ? " · " + answers.join(", ") : " · không có A";
       const ad = data.ad === true ? "1" : data.ad === false ? "0" : "?";
@@ -273,7 +274,7 @@
       return {steps:[{log:[[client,"> TCP " + (data.ip || "chưa rõ IP"),"prompt"]],text:"Đang thử kết nối TCP; chưa xác nhận đã kết nối website."}]};
     }
     if (e.kind === "http.connected") {
-      const target = data.ip === "172.30.53.90" ? "fake" : data.ip === "172.30.53.80" ? "good" : null;
+      const target = data.ip === LAB["web-fake"] ? "fake" : data.ip === LAB["web-good"] ? "good" : null;
       destinations[branch] = target;
       return {steps:[{mark:{[client]:"hot",...(target?{[target]:"hot"}:{})},log:[[client,"< TCP " + (data.ip || "chưa rõ IP"),"ok"]],hops:target?netHops(branch,target):[],text:`TCP đã kết nối ${data.ip || "đích chưa rõ"}; chưa có HTTP response.`}]};
     }
@@ -345,7 +346,7 @@
     baseline: [
       { attacker: false, mark: { attacker: "good" }, log: [["attacker", "> tamper --disable", "ok"], ["bind", "zone demo.test (signed)", "prompt"]], text: "Relay tắt chế độ sửa, zone đã ký sẵn sàng." },
       ...ask("plain"),
-      { mark: { plain: "good", bind: "good" }, log: [["bind", "< A 172.30.53.80 + RRSIG", "ok"], ["plain", "< A 172.30.53.80", "ok"]], hops: hops("plain", true, COLOR.signed), bubble: { name: "plain", text: "A", tone: "ok" }, text: "Plain không đọc chữ ký, vẫn đưa đúng IP." },
+      { mark: { plain: "good", bind: "good" }, log: [["bind", "< A .80 + RRSIG", "ok"], ["plain", "< A .80", "ok"]], hops: hops("plain", true, COLOR.signed), bubble: { name: "plain", text: "A", tone: "ok" }, text: "Plain không đọc chữ ký, vẫn đưa đúng IP." },
       ...web("plain", "good"),
       ...ask("secure"),
       { mark: { secure: "good", bind: "good" }, log: [["secure", "AD=1 · anchor khớp", "ok"]], hops: hops("secure", true, COLOR.signed), bubble: { name: "secure", text: "AD ✓", tone: "ok" }, text: "Secure đối chiếu RRSIG với trust anchor." },
@@ -354,7 +355,7 @@
     attack: [
       { attacker: true, mark: { attacker: "bad" }, log: [["attacker", "> tamper --enable", "bad"], ["bind", "< A .80 + RRSIG", "ok"]], text: "Máy tấn công đổi A sang .90, giữ nguyên RRSIG." },
       ...ask("plain"),
-      { mark: { plain: "bad", attacker: "bad" }, log: [["attacker", "A .80 -> .90 (giữ RRSIG)", "bad"], ["plain", "< A 172.30.53.90", "bad"]], hops: hops("plain", true, COLOR.tampered), bubble: { name: "plain", text: "A→.90", tone: "no" }, text: "Plain nhận .90 vì không kiểm chữ ký." },
+      { mark: { plain: "bad", attacker: "bad" }, log: [["attacker", "A .80 -> .90 (giữ RRSIG)", "bad"], ["plain", "< A .90", "bad"]], hops: hops("plain", true, COLOR.tampered), bubble: { name: "plain", text: "A→.90", tone: "no" }, text: "Plain nhận .90 vì không kiểm chữ ký." },
       ...web("plain", "fake"),
       ...ask("secure"),
       { mark: { secure: "bad" }, log: [["secure", "< SERVFAIL", "bad"], ["secure", "RRSIG KHÔNG khớp A=.90", "bad"]], hops: hops("secure", true, COLOR.tampered), bubble: { name: "secure", text: "✗", tone: "no" }, text: "Chữ ký không khớp IP → secure trả SERVFAIL." },
@@ -363,7 +364,7 @@
     recovery: [
       { attacker: false, mark: { attacker: "good" }, log: [["attacker", "> tamper --disable", "ok"], ["plain", "> flush cache", "prompt"]], text: "Tắt sửa phản hồi, xóa cache hai resolver." },
       ...ask("plain"),
-      { mark: { plain: "good" }, log: [["bind", "< A 172.30.53.80 + RRSIG", "ok"], ["plain", "< A 172.30.53.80", "ok"]], hops: hops("plain", true, COLOR.signed), bubble: { name: "plain", text: "A", tone: "ok" }, text: "Plain nhận lại đúng 172.30.53.80." },
+      { mark: { plain: "good" }, log: [["bind", "< A .80 + RRSIG", "ok"], ["plain", "< A .80", "ok"]], hops: hops("plain", true, COLOR.signed), bubble: { name: "plain", text: "A", tone: "ok" }, text: "Plain nhận lại IP web thật (.80)." },
       ...ask("secure"),
       { mark: { secure: "good" }, log: [["secure", "AD=1 · anchor khớp", "ok"]], hops: hops("secure", true, COLOR.signed), bubble: { name: "secure", text: "AD ✓", tone: "ok" }, text: "RRSIG hợp lệ trở lại." },
       ...web("plain", "good"),

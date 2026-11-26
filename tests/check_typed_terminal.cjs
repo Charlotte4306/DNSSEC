@@ -1,17 +1,13 @@
-﻿const {chromium}=require('playwright');
+const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');const fs=require('node:fs');
-const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');const base=process.env.LAB_URL||'http://127.0.0.1:18766';
 const out=process.env.LAYOUT_ARTIFACTS||path.join(require('node:os').tmpdir(),'dnssec-terminal');fs.mkdirSync(out,{recursive:true});
 (async()=>{const browser=await chromium.launch({channel:'msedge'});try{
-  const old=execFileSync('git',['-c','safe.directory='+root.replaceAll('\\','/'),'show','HEAD:dashboard/templates/index.html'],{cwd:root,encoding:'utf8'});
-  const current=fs.readFileSync(path.join(root,'dashboard/templates/index.html'),'utf8');
-  const contents=s=>s.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1].replaceAll('\r\n','\n');
-  assert.equal(contents(current),contents(old),'all previous overview contents must remain identical');
   const page=await browser.newPage({viewport:{width:1366,height:768}});page.setDefaultTimeout(30000);
   const errors=[];let posts=0;page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.method()==='POST')posts++;});
   await page.goto(base);await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+  const addresses=await page.evaluate(()=>window.DNSSEC_LAB);
   assert(await page.locator('#story').isVisible());assert.equal(await page.locator('#results-view').count(),0);
   await page.screenshot({path:path.join(out,'overview-original.png')});
   await page.locator('.terminal-nav').click();assert(await page.locator('#overview-view').isHidden());assert(await page.locator('#terminal-view').isVisible());assert.equal(posts,0);
@@ -30,10 +26,10 @@ const out=process.env.LAYOUT_ARTIFACTS||path.join(require('node:os').tmpdir(),'d
     await page.waitForFunction(()=>!document.querySelector('#run').disabled);
     return JSON.parse(await page.locator('#json').textContent());
   };
-  const attack=await run('attack');assert.equal(attack.results.secure.dns.rcode,'SERVFAIL');assert.equal(attack.results.secure.http.attempted,false);assert.equal(attack.results.plain.http.connected_ip,'172.30.53.90');
+  const attack=await run('attack');assert.equal(attack.results.secure.dns.rcode,'SERVFAIL');assert.equal(attack.results.secure.http.attempted,false);assert.equal(attack.results.plain.http.connected_ip,addresses['web-fake']);
   assert(await page.locator('#results').isVisible());assert(await page.locator('#lab').isVisible());
   await page.locator('.terminal-nav').click();assert.match(await command('dig @secure www.demo.test A +dnssec'),/status: SERVFAIL/);
-  assert.match(await command('dig @plain www.demo.test A +short'),/172\.30\.53\.90/);
+  assert((await command('dig @plain www.demo.test A +short')).includes(addresses['web-fake']));
   assert.equal(JSON.parse(await page.locator('#json').textContent()).run_id,attack.run_id);
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#terminal-submit').disabled);assert(await page.locator('#terminal-view').isVisible());
   await command('help');await page.setViewportSize({width:390,height:844});
@@ -41,7 +37,7 @@ const out=process.env.LAYOUT_ARTIFACTS||path.join(require('node:os').tmpdir(),'d
   await page.locator('.terminal-heading a').click();await page.waitForFunction(()=>document.documentElement.dataset.screen==='overview');assert(await page.locator('#terminal-view').isHidden());
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overview mobile overflow');
   await page.setViewportSize({width:1366,height:768});const recovery=await run('recovery');assert.equal(recovery.results.secure.dns.ad,true);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',overview:'original markup preserved',attack:attack.run_id,recovery:recovery.run_id,screenshots:out}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',overview:'overview and terminal retained; topology expanded',attack:attack.run_id,recovery:recovery.run_id,screenshots:out}));
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 
 

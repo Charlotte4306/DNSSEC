@@ -178,5 +178,19 @@ class TypedTerminalTests(unittest.TestCase):
         self.assertEqual(result['stdout'],'actual log')
 
 
+class HierarchyTerminalTests(unittest.TestCase):
+    def test_root_and_tld_aliases_and_root_owner_are_parsed(self):
+        from lab.topology import ADDRESSES
+        cases=[('dig @root . DNSKEY +dnssec','root','.'),('dig @root test. DS +dnssec','root','test.'),('dig @tld demo.test. DS +dnssec','tld','demo.test.')]
+        for command,server,name in cases:
+            spec=command_spec(command)
+            self.assertIn('@'+ADDRESSES[server],spec['args'])
+            self.assertIn(name,spec['args'])
+
+    def test_logs_can_observe_hierarchy_but_not_host_services(self):
+        self.assertEqual(command_spec('logs root tld --tail 10')['args'][-2:],['root','tld'])
+        for command in ['logs ssh','dig @root evil.example DS','dig @tld demo.test.evil DNSKEY']:
+            with self.assertRaises(APIError):command_spec(command)
+
 if __name__=='__main__':unittest.main()
 

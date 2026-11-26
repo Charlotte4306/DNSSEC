@@ -11,6 +11,11 @@
   <link rel="stylesheet" href="/static/css/kawaii.css">
   <link rel="stylesheet" href="/static/css/replay.css">
   <link rel="stylesheet" href="/static/css/terminal.css">
+  <link rel="stylesheet" href="/static/css/chain-diagram.css">
+  <link rel="stylesheet" href="/static/css/simulation-3d.css">
+  <script defer src="/static/js/chain-diagram.js"></script>
+  <script defer src="/static/js/simulation-3d.js"></script>
+  <script defer src="/static/js/setup-walkthrough.js"></script>
   <script defer src="/static/js/screens.js"></script>
   <script defer src="/static/js/terminal.js"></script>
   <script defer src="/static/js/motion.js"></script>
@@ -19,6 +24,7 @@
   <script defer src="/static/js/replay.js"></script>
 </head>
 <body>
+<script id="lab-config" type="application/json">{{ lab_addresses | tojson }}</script>
 <a class="skip-link" href="#lab">Bỏ qua giới thiệu, vào lab</a>
 <header class="masthead">
   <a class="identity" href="#story" aria-label="DNSSEC Visual Lab, đầu trang"><span class="brand-symbol" aria-hidden="true">↳</span><span>DNSSEC<span class="brand-sub"> / visual lab</span></span></a>
@@ -63,7 +69,7 @@
         <h2 id="scenario-title" data-reveal><span class="line-mask"><span class="reveal-line">Chuyện gì xảy ra</span></span><span class="line-mask"><span class="reveal-line">khi IP bị sửa?</span></span></h2>
         <div class="scenario-visual" data-preview="baseline" aria-label="Sơ đồ giải thích kịch bản, không phải kết quả đo">
           <div class="illustration-tag">Minh họa cơ chế</div>
-          <div class="visual-origin"><span>Phản hồi đã ký</span><strong>172.30.53.80</strong><span class="signature-chip">A + RRSIG</span></div>
+          <div class="visual-origin"><span>Phản hồi đã ký</span><strong>{{ lab_addresses['web-good'] }}</strong><span class="signature-chip">A + RRSIG</span></div>
           <div class="visual-fork" aria-hidden="true"><span></span><span></span></div>
           <div class="visual-destinations"><div><span>Không xác thực</span><strong id="preview-plain">.80</strong><small id="preview-plain-note">Đến trang hợp lệ</small></div><div><span>Có xác thực</span><strong id="preview-secure">.80</strong><small id="preview-secure-note">Chữ ký hợp lệ</small></div></div>
           <p>Di chuột, chạm hoặc dùng Tab để xem. Phần này không gửi lệnh tới lab.</p>
@@ -90,29 +96,51 @@
       <button id="run" class="primary" disabled>Truy vấn và truy cập</button>
       <button id="refresh">Kiểm tra lab</button>
     </section>
-  <section class="topology" aria-labelledby="flow-heading">
-    <div class="section-line"><h2 id="flow-heading">Đường đi của truy vấn</h2><span>Client ↔ resolver: mốc worker · relay/BIND: minh họa</span></div>
-    <div class="diagram-scroll"><svg viewBox="0 0 1160 188" role="img" aria-labelledby="svg-title svg-desc">
-      <title id="svg-title">Máy khách hỏi DNS qua hai resolver, relay và BIND</title>
-      <desc id="svg-desc">Truy vấn đi từ trái sang phải, phản hồi về theo chiều ngược lại. Sau DNS thành công, máy khách mới gửi HTTP đến IP nhận được.</desc>
-      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7990a7"/></marker></defs>
-      <g class="dns-path" fill="none" stroke="#7990a7" stroke-width="2" marker-end="url(#arrow)">
-        <path id="dns-plain" d="M176 80 H224 V40 H270"/><path id="dns-secure" d="M176 80 H224 V120 H270"/>
-        <path class="illustrative" d="M465 40 H530 V80 H585"/><path class="illustrative" d="M465 120 H530 V80"/><path class="illustrative" d="M780 80 H895"/>
+  <section class="topology chain-explorer" aria-labelledby="flow-heading">
+    <div class="section-line"><h2 id="flow-heading">Đường đi của truy vấn</h2><span>Client ↔ resolver: mốc worker · upstream: cấu trúc minh họa</span></div>
+    <div class="chain-tabs" role="tablist" aria-label="Cách xem hệ thống DNSSEC"><button type="button" role="tab" id="query-tab" aria-selected="true" aria-controls="query-diagram">Đường truy vấn</button><button type="button" role="tab" id="trust-tab" aria-selected="false" aria-controls="trust-diagram" tabindex="-1">Chuỗi tin cậy</button><button type="button" role="tab" id="simulation-tab" aria-selected="false" aria-controls="simulation-diagram" tabindex="-1">Mô phỏng 3D</button></div>
+    <div id="query-diagram" role="tabpanel" aria-labelledby="query-tab">
+    <div class="diagram-scroll"><svg class="query-map" viewBox="0 0 1160 315" role="img" aria-labelledby="svg-title svg-desc">
+      <title id="svg-title">Client, hai resolver, root, test, relay, BIND và website</title><desc id="svg-desc">Khi cache lạnh, resolver hỏi root, test rồi zone demo.test qua relay. Root và TLD trả chỉ dẫn cho resolver, không chuyển tiếp truy vấn thay resolver. HTTP là kết nối riêng từ client đến website.</desc>
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#9b84b4"/></marker></defs>
+      <g class="dns-path" fill="none" stroke="#bba1d5" stroke-width="2" marker-end="url(#arrow)">
+        <path id="dns-plain" d="M162 156 H186 V119 H210"/><path id="dns-secure" d="M162 156 H186 V209 H210"/>
+        <path class="illustrative" d="M400 119 H440 V162 H500"/><path class="illustrative" d="M400 209 H440 V162"/>
+        <path class="illustrative" d="M440 162 V41 H500"/><path class="illustrative" d="M440 83 H845 V70"/>
+        <path class="illustrative" d="M680 162 H755"/>
       </g>
-      <g class="node" tabindex="0" data-node-note="Client hỏi DNS trước; chỉ khi có IP sử dụng được mới kết nối HTTP tới đúng IP đó." aria-label="Máy khách lab"><rect x="12" y="46" width="164" height="68" rx="10"/><text x="94" y="75">Máy khách lab</text><text class="node-sub" x="94" y="97">DNS → HTTP</text></g>
-      <g class="node" tabindex="0" data-node-note="Plain không xác thực DNSSEC. Một IP đã bị thay đổi vẫn có thể được chấp nhận." id="resolver-plain" aria-label="Resolver plain"><rect x="270" y="10" width="195" height="59" rx="8"/><text x="367" y="35">Resolver plain</text><text class="node-sub" x="367" y="55">Không xác thực · .40</text></g>
-      <g class="node secure-node" tabindex="0" data-node-note="Secure kiểm tra chữ ký theo trust anchor của lab. Phản hồi không hợp lệ sẽ bị từ chối." id="resolver-secure" aria-label="Resolver secure"><rect x="270" y="91" width="195" height="59" rx="8"/><text x="367" y="116">Resolver secure</text><text class="node-sub" x="367" y="136">Xác thực DNSSEC · .30</text></g>
-      <g class="node" id="relay-node" tabindex="0" data-node-note="Relay nằm giữa resolver và BIND. Khi can thiệp, relay sửa bản ghi A nhưng giữ nguyên RRSIG." aria-label="Relay · .20"><rect x="585" y="46" width="195" height="68" rx="10"/><text x="682" y="75">Relay · .20</text><text class="node-sub" id="relay-label" x="682" y="97">Chuyển tiếp phản hồi</text></g>
-      <g class="node" tabindex="0" data-node-note="BIND phục vụ zone demo.test đã ký và IP gốc của website hợp lệ." aria-label="BIND authoritative · .10"><rect x="895" y="46" width="248" height="68" rx="10"/><text x="1019" y="75">BIND authoritative · .10</text><text class="node-sub" x="1019" y="97">Zone demo.test đã ký</text></g>
-      <text class="path-note" x="840" y="62">Minh họa</text>
-      <g class="http-routes" fill="none" stroke="#bcc1ce" stroke-width="2">
-        <path id="http-plain" d="M94 114 V158 H675"/>
-        <path id="http-secure" d="M115 114 V180 H675"/>
-      </g>
-      <text class="http-route-label" id="http-plain-label" x="685" y="163">plain · chưa kết nối HTTP</text>
-      <text class="http-route-label" id="http-secure-label" x="685" y="185">secure · chưa kết nối HTTP</text>
+      <text class="path-note" x="474" y="28">1</text><text class="path-note" x="710" y="78">2 · hỏi test.</text><text class="path-note" x="710" y="149">DNS</text>
+      <g class="node" tabindex="0" data-node-note="Client hỏi DNS qua một resolver. Chỉ sau khi có IP sử dụng được, worker mới kết nối HTTP trực tiếp tới IP đó."><rect x="12" y="125" width="150" height="69" rx="12"/><text x="87" y="154">Máy khách lab</text><text class="node-sub" x="87" y="176">DNS → HTTP</text></g>
+      <g class="node" id="resolver-plain" tabindex="0" data-node-note="Plain dùng cùng delegation root → test → demo.test nhưng không xác thực chữ ký."><rect x="210" y="90" width="190" height="58" rx="12"/><text x="305" y="115">Resolver plain</text><text class="node-sub" x="305" y="136">Không xác thực · .40</text></g>
+      <g class="node secure-node" id="resolver-secure" tabindex="0" data-node-note="Secure chỉ tin khóa root của lab. DS ở zone cha liên kết tới DNSKEY của zone con."><rect x="210" y="180" width="190" height="58" rx="12"/><text x="305" y="205">Resolver secure</text><text class="node-sub" x="305" y="226">Tin khóa root · .30</text></g>
+      <g class="node hierarchy-node" id="root-node" tabindex="0" data-node-note="Root lab tại {{ lab_addresses['root'] }} phục vụ zone dấu chấm, DNSKEY root và DS của test. Truy vấn/đáp ứng mỗi hop chưa có telemetry trên sơ đồ."><rect x="500" y="12" width="180" height="58" rx="12"/><text x="590" y="37">Root · .</text><text class="node-sub" x="590" y="58">DS(test.) · .11</text></g>
+      <g class="node hierarchy-node" id="tld-node" tabindex="0" data-node-note="TLD tại {{ lab_addresses['tld'] }} phục vụ test., DNSKEY test và DS của demo.test. Resolver tự hỏi TLD sau khi nhận delegation."><rect x="755" y="12" width="180" height="58" rx="12"/><text x="845" y="37">TLD · test.</text><text class="node-sub" x="845" y="58">DS(demo.test.) · .12</text></g>
+      <g class="node" id="relay-node" tabindex="0" data-node-note="Relay tại {{ lab_addresses['tamper'] }} là địa chỉ nameserver được delegation trỏ tới. Khi attack bật, nó sửa A của www nhưng giữ RRSIG."><rect x="500" y="130" width="180" height="64" rx="12"/><text x="590" y="157">3 · Relay · .20</text><text id="relay-label" class="node-sub" x="590" y="180">Chuyển tiếp phản hồi</text></g>
+      <g class="node" tabindex="0" data-node-note="BIND tại {{ lab_addresses['authority'] }} giữ zone demo.test đã ký. Đây là authoritative, không phải resolver."><rect x="755" y="130" width="180" height="64" rx="12"/><text x="845" y="157">BIND · demo.test.</text><text class="node-sub" x="845" y="180">Authoritative · .10</text></g>
+      <g class="node website-node" id="website-good"><rect x="980" y="100" width="166" height="58" rx="12"/><text x="1063" y="125">Web thật · .80</text><text class="node-sub" x="1063" y="146">legitimate</text></g>
+      <g class="node website-node" id="website-fake"><rect x="980" y="190" width="166" height="58" rx="12"/><text x="1063" y="215">Web giả lập · .90</text><text class="node-sub" x="1063" y="236">training-fake</text></g>
+      <g class="http-routes" fill="none" stroke="#d2c8db" stroke-width="2"><path id="http-plain" d="M86 194 V276 H960 V129 H980"/><path id="http-secure" d="M108 194 V296 H970 V129 H980"/></g>
+      <text id="http-plain-label" class="http-route-label" x="200" y="269">plain · chưa kết nối HTTP</text><text id="http-secure-label" class="http-route-label" x="200" y="311">secure · chưa kết nối HTTP</text>
     </svg></div>
+    <p class="chain-caption">Khi cache lạnh: resolver hỏi root → test. → demo.test. Các nhánh upstream là minh họa delegation; cache có thể bỏ qua bước hỏi lại. Đường HTTP chỉ sáng khi worker báo đã kết nối.</p>
+    </div>
+    <div id="trust-diagram" role="tabpanel" aria-labelledby="trust-tab" hidden>
+      <div class="diagram-scroll"><svg class="trust-map" viewBox="0 0 1160 260" role="img" aria-labelledby="trust-title trust-desc">
+        <title id="trust-title">Tin khóa root, xác thực DS và DNSKEY ở mỗi tầng rồi chữ ký dữ liệu</title><desc id="trust-desc">DS được chứa và ký ở zone cha, tham chiếu khóa zone con. RRSIG ký RRset, không ký website hay nội dung HTTP. Đây là sơ đồ cấu hình, không phải báo cáo kiểm chứng chữ ký độc lập.</desc>
+        <defs><marker id="trust-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8c6cbd"/></marker></defs>
+        <g fill="none" stroke="#bba1d5" stroke-width="3" marker-end="url(#trust-arrow)"><path d="M330 94 H430"/><path d="M730 94 H830"/><path d="M980 146 V186 H610"/></g>
+        <g class="node hierarchy-node"><rect x="30" y="36" width="300" height="110" rx="16"/><text x="180" y="68">Root · .</text><text class="node-sub" x="180" y="95">DNSKEY root = điểm tin cậy</text><text class="node-sub" x="180" y="122">Chứa DS của test.</text></g>
+        <g class="node hierarchy-node"><rect x="430" y="36" width="300" height="110" rx="16"/><text x="580" y="68">TLD · test.</text><text class="node-sub" x="580" y="95">DNSKEY test. được liên kết bởi DS</text><text class="node-sub" x="580" y="122">Chứa DS của demo.test.</text></g>
+        <g class="node hierarchy-node"><rect x="830" y="36" width="300" height="110" rx="16"/><text x="980" y="68">Zone · demo.test.</text><text class="node-sub" x="980" y="95">DNSKEY demo.test.</text><text class="node-sub" x="980" y="122">RRSIG bảo vệ RRset</text></g>
+        <text class="path-note" x="380" y="24">DS → khóa con</text><text class="path-note" x="780" y="24">DS → khóa con</text>
+        <g class="node"><rect x="270" y="162" width="340" height="72" rx="16"/><text x="440" y="191">RRset A · www.demo.test</text><text class="node-sub" x="440" y="216">Địa chỉ thay đổi → phải kiểm tra lại chữ ký</text></g>
+        <text class="path-note" x="800" y="208">Kiểm tra RRSIG của RRset</text>
+      </svg></div>
+      <p class="chain-caption"><strong>Cấu trúc tin cậy đang dùng.</strong> Sơ đồ này không tự chứng minh chữ ký hợp lệ. Chạy truy vấn bên dưới, rồi đối chiếu kết quả resolver và bằng chứng trong lần đo.</p>
+      <div class="chain-commands" aria-label="Mở truy vấn tự nhập trong terminal"><button type="button" data-terminal-command="dig @root . DNSKEY +dnssec">Khóa root</button><button type="button" data-terminal-command="dig @root test. DS +dnssec">DS ở root</button><button type="button" data-terminal-command="dig @tld demo.test. DS +dnssec">DS ở test.</button><button type="button" data-terminal-command="dig @authority demo.test. DNSKEY +dnssec">Khóa demo.test</button></div>
+      <p class="chain-caption">Các nút mở Terminal và điền lệnh. Chỉ chạy khi bạn nhấn Enter.</p>
+    </div>
+    {% include "partials/simulation_3d.html" %}
     <div id="node-tip" class="node-tooltip" hidden></div>
     <div class="validation-steps" aria-label="Các mốc xác thực quan sát được"><span id="validation-received">Nhận DNS: chờ</span><span id="validation-resolver">AD / SERVFAIL: chờ</span><span id="validation-proof">A / RRSIG / log: chờ</span></div>
     <div class="route-summary" id="route-summary">Chọn kịch bản rồi truy vấn để xem DNS quyết định bước HTTP. Nút chọn chưa đổi relay.</div>
@@ -122,11 +150,11 @@
     <div class="result-heading"><h2>Cùng phản hồi. Khác quyết định.</h2><span id="run-meta">Chưa có phép đo</span></div>
     <div id="notice" class="notice" role="status" aria-live="polite">Đang đọc trạng thái API và Docker. Chọn kịch bản rồi bấm chạy để đo.</div>
     <section class="comparison" id="results" aria-label="So sánh hai resolver" aria-busy="false">
-      <article class="result-panel" id="plain-panel"><header><div><h3>Không xác thực DNSSEC</h3><p>Unbound plain · 172.30.53.40</p></div><span class="outcome neutral">Chưa chạy</span></header><div class="panel-body"></div></article>
-      <article class="result-panel" id="secure-panel"><header><div><h3>Có xác thực DNSSEC</h3><p>Unbound secure · 172.30.53.30</p></div><span class="outcome neutral">Chưa chạy</span></header><div class="panel-body"></div></article>
+      <article class="result-panel" id="plain-panel"><header><div><h3>Không xác thực DNSSEC</h3><p>Unbound plain · {{ lab_addresses['plain'] }}</p></div><span class="outcome neutral">Chưa chạy</span></header><div class="panel-body"></div></article>
+      <article class="result-panel" id="secure-panel"><header><div><h3>Có xác thực DNSSEC</h3><p>Unbound secure · {{ lab_addresses['secure'] }}</p></div><span class="outcome neutral">Chưa chạy</span></header><div class="panel-body"></div></article>
     </section>
     <section class="wire-replay" aria-labelledby="replay-title">
-      <div class="replay-head"><h3 id="replay-title">Replay truy cập</h3><span class="replay-note">relay · BIND: minh họa, chưa có telemetry từng hop</span><button id="replay-play" class="replay-play" type="button">Phát lại</button><span class="replay-mode" id="replay-mode" role="status">Chưa có replay</span></div>
+      <div class="replay-head"><h3 id="replay-title">Replay truy cập</h3><span class="replay-note">relay · BIND: minh họa, chưa có telemetry từng hop; root/TLD xem ở sơ đồ trên</span><button id="replay-play" class="replay-play" type="button">Phát lại</button><span class="replay-mode" id="replay-mode" role="status">Chưa có replay</span></div>
       <div class="replay-stage">
         <svg viewBox="0 0 1210 560" class="replay-scene" role="img" aria-labelledby="rp-t rp-d">
           <title id="rp-t">Tám máy tính và một node Internet nối trên đường truyền</title>
@@ -157,7 +185,7 @@
     <details class="evidence" id="evidence"><summary>Bằng chứng lần chạy <span>DNS, HTTP, access log và chữ ký</span><span class="detail-plus" aria-hidden="true">+</span></summary><div class="evidence-body"><p id="evidence-explanation">Chưa có dữ liệu. Chạy một kịch bản trước.</p><div class="evidence-actions"><button id="restore" disabled>Xem lần chạy gần nhất</button><button id="proof" disabled>Đối chiếu A và RRSIG</button><button id="copy" disabled>Sao chép JSON</button><button id="download" disabled>Tải JSON kết quả</button><span id="copy-status" role="status"></span></div><section class="timeline-section" aria-labelledby="timeline-title"><div class="timeline-heading"><h3 id="timeline-title">Diễn tiến từ worker</h3><span id="timeline-status">Chưa chạy tác vụ</span></div><p>Mốc thời gian được ghi khi thao tác thực sự diễn ra. Không suy diễn các bước mật mã nội bộ của Unbound.</p><ol id="event-timeline" class="event-timeline"></ol></section>
 <section id="recovery-comparison" class="recovery-comparison" hidden><h3>Đối chiếu sau khôi phục</h3><p id="recovery-note"></p><div id="recovery-table" class="table-scroll"></div></section>
 <pre id="json">{}</pre><div id="proof-result" hidden><h3>Đối chiếu bổ sung từ authority và relay</h3><p id="proof-note"></p><pre id="proof-json"></pre></div></div></details>
-    <footer><p>Trust anchor cục bộ cho demo.test. HTTP trong mạng lab. Relay mô phỏng sửa phản hồi, không phải khai thác Kaminsky.</p><a class="back-top" href="#story">Về đầu trang <span aria-hidden="true">↑</span></a></footer>
+    <footer><p>Trust anchor root lab (. -> test. -> demo.test). HTTP trong mạng lab. Relay mô phỏng sửa phản hồi, không phải khai thác Kaminsky.</p><a class="back-top" href="#story">Về đầu trang <span aria-hidden="true">↑</span></a></footer>
   </section>
 </main>
 <main id="terminal-view" class="terminal-page section-shell" aria-labelledby="terminal-title" hidden inert>
@@ -169,7 +197,10 @@
   </section>
   <p id="terminal-status" role="status">Đang kiểm tra kết nối lab…</p>
   <p id="terminal-help">Enter để chạy · ↑ / ↓ để gọi lại lệnh · Ctrl+L để xóa màn hình · nhập <code>help</code> để xem cú pháp.</p>
-  <details class="terminal-guide"><summary>Cú pháp và các ví dụ để tự khám phá</summary><p>Tự thay resolver, tên trong zone demo.test, loại bản ghi và tùy chọn. Lệnh dig chạy trong container authority; phép đo DNS → HTTP trên overview vẫn chạy ở client.</p><pre>dig @secure www.demo.test A +dnssec
+  <details class="terminal-guide"><summary>Cú pháp và các ví dụ để tự khám phá</summary><p>Tự thay resolver, tên trong các zone root, test., demo.test., loại bản ghi và tùy chọn. Lệnh dig chạy trong container authority; phép đo DNS → HTTP trên overview vẫn chạy ở client.</p><pre>dig @root . DNSKEY +dnssec
+dig @root test. DS +dnssec
+dig @tld demo.test. DS +dnssec
+dig @secure www.demo.test A +dnssec
 dig @plain www.demo.test A +short
 dig @relay www.demo.test A +dnssec +multi
 dig @authority demo.test DNSKEY +dnssec

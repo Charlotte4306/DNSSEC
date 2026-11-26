@@ -13,10 +13,12 @@ from flask import Flask, Response, jsonify, request, render_template
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 from dashboard.config import EVIDENCE_ROOT, REPO_ROOT, TARGET
+from lab.topology import ADDRESSES
 from dashboard.services.docker_runner import APIError, DockerRunner
 from dashboard.services.evidence_service import EvidenceStore
 from dashboard.services.scenario_service import LabService
 from dashboard.services.job_service import JobManager
+from dashboard.services.setup_service import SetupService
 from dashboard.services.terminal_service import TerminalService, catalog
 
 
@@ -75,7 +77,11 @@ def create_app(runner=None, evidence_root=None):
 
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", lab_addresses=ADDRESSES)
+
+    @app.get("/api/setup")
+    def setup_snapshot():
+        return jsonify(SetupService(service).inspect())
 
     @app.get("/api/health")
     def health():
