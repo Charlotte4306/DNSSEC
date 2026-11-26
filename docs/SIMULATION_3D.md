@@ -1,8 +1,10 @@
+> Màn hình mới: chọn **Mô phỏng 3D** trên thanh điều hướng hoặc mở `/#/simulation`. Ứng dụng có Overview, Mô phỏng 3D và Terminal. Link `/#simulation-diagram` cũ vẫn mở màn hình 3D. Chuyển màn hình không tạo truy vấn; chạy từ Overview giữ nguyên màn hình kết quả.
+
 # 3D theo truy vấn thật và phần học cơ chế
 
-Mở `http://localhost:18767/#simulation-diagram`. Tab 3D nằm trong Overview; ứng dụng vẫn có hai màn hình Overview và Terminal.
+Mở `http://localhost:18767/#simulation-diagram`. 3D nằm trong màn hình riêng, dùng chung sự kiện và kết quả với Overview.
 
-**Theo truy vấn thật** là chế độ mặc định. Chọn Bình thường / Can thiệp / Khôi phục rồi bấm Truy vấn thật ngay trong 3D, hoặc dùng nút Truy vấn và truy cập trên Overview. Cả hai dùng chung hàm chạy, Job API, khóa điều phối, run_id, worker và evidence. Một lần bấm chỉ tạo một job. Khi chạy từ Overview, tab 3D tự mở.
+**Theo truy vấn thật** là chế độ mặc định. Chọn Bình thường / Can thiệp / Khôi phục rồi bấm Truy vấn thật ngay trong 3D, hoặc dùng nút Truy vấn và truy cập trên Overview. Cả hai dùng chung hàm chạy, Job API, khóa điều phối, run_id, worker và evidence. Một lần bấm chỉ tạo một job. Khi chạy từ Overview, màn hình không tự đổi; mở Mô phỏng 3D để theo dõi cùng lần đo.
 
 **Học cơ chế** giữ sáu cảnh từ bản minh họa: bản đồ, ký dữ liệu, chuỗi tin cậy, xác thực, can thiệp, khôi phục. Các nút phát/dừng/tua trong mục này không chạy Docker. Chạy một truy vấn mới sẽ đưa 3D về chế độ theo dữ liệu thật.
 
@@ -75,3 +77,7 @@ node tests/check_chain_dashboard.cjs
 ## Nhịp chạy thật
 
 Job từ dashboard truyền `--step-delay 1` cho worker: chờ 1 giây trước DNS và thêm 1 giây trước HTTP nếu nhánh được phép truy cập. Hai nhánh vẫn chạy song song. Mốc `presentation.wait` và trường `presentation_pacing.wait_ms` ghi riêng khoảng chờ; `dns.elapsed_ms` và `http.elapsed_ms` không chứa khoảng chờ này. SERVFAIL/timeout không thêm bước HTTP. CLI mặc định không chờ; `--step-delay 0` chạy nhanh, giới hạn tham số 0–2 giây. Tốc độ pulse hình giữ 350 ms.
+
+## Kiểm tra điều hướng ba màn hình
+
+`node tests/check_simulation_screen.cjs` dùng fixture API trong trình duyệt để kiểm tra route, link cũ, reload, giữ trạng thái, fullscreen, về evidence, mobile và một lần gửi job từ 3D. Không gửi truy vấn tới Docker hay VPS. Truy vấn thật ở các bộ nghiệm thu khác phải chạy trên lab local sẵn sàng.

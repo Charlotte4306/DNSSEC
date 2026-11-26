@@ -12,7 +12,7 @@ const base=process.env.LAB_URL||'http://127.0.0.1:18767',out=process.env.SIM_ART
  async function run(action,inside){
   const before=jobPosts;
   if(inside){await page.locator('#sim3d-scenario').selectOption(action);await page.locator('#sim3d-run-live').click();}
-  else{await page.locator(`input[name=scenario][value=${action}]`).check();await page.locator('#run').click();}
+  else{await page.locator(`input[name=scenario][value=${action}]`).check();await page.locator('#run').click();assert.equal(await page.evaluate(()=>document.documentElement.dataset.screen),'overview');await page.locator('.simulation-nav').click();}
   await page.waitForFunction(()=>!document.querySelector('#simulation-diagram').hidden);
   await page.waitForFunction(()=>{const root=document.querySelector('#sim3d');try{const result=JSON.parse(document.querySelector('#json').textContent);return root.dataset.liveStatus==='completed'&&root.dataset.runId===result.run_id&&document.querySelector('#sim3d-replay-live').disabled===false;}catch{return false;}},null,{timeout:130000});
   const data=JSON.parse(await page.locator('#json').textContent());assert.equal(jobPosts,before+1,'one click sends exactly one job');
@@ -35,7 +35,7 @@ const base=process.env.LAB_URL||'http://127.0.0.1:18767',out=process.env.SIM_ART
  for(const pulse of pulses){const e=rows.find(e=>e.sequence===pulse.sequence);assert(e);assert(['dns.started','dns.response','http.connected'].includes(e.kind));if(pulse.route==='client→fake')assert.equal(e.kind,'http.connected');}
  assert.equal(rows.some(e=>e.kind==='http.connected'&&e.branch==='secure'),false);
  await page.locator('#sim3d-fullscreen').click();await page.screenshot({path:path.join(out,'live-attack-fullscreen.png')});await page.evaluate(()=>document.exitFullscreen());
- const count=rows.length,beforeReload=jobPosts;await page.reload();await page.locator('#simulation-tab').click();
+ const count=rows.length,beforeReload=jobPosts;await page.reload();await page.locator('.simulation-nav').click();
  await page.waitForFunction(id=>document.querySelector('#sim3d').dataset.runId===id&&document.querySelector('#sim3d').dataset.liveStatus==='completed',attack.run_id);
  assert.match(await page.locator('#sim3d-live-count').textContent(),new RegExp('^'+count+' mốc'));
  assert.equal(jobPosts,beforeReload,'reload never sends another job');assert.equal((await page.evaluate(()=>window.livePulseHistory)).length,0,'restored events do not animate a stale backlog');
@@ -49,6 +49,7 @@ const base=process.env.LAB_URL||'http://127.0.0.1:18767',out=process.env.SIM_ART
  await page.locator('#sim3d-open-evidence').click();await page.locator('#restore').click();
  await page.waitForFunction(({id,count})=>document.querySelector('#sim3d').dataset.runId===id&&document.querySelector('#sim3d-live-count').textContent.startsWith(count+' mốc'),{id:recovery.run_id,count:restoreCount});
  assert.equal(jobPosts,restorePosts,'restoring the same run does not create a new job');
+ await page.locator('.simulation-nav').click();
  await page.route('**/api/jobs',r=>r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:{code:'LAB_BUSY',message:'Test: lab busy'}})}));
  await page.locator('#sim3d-run-live').click();await page.waitForFunction(()=>document.querySelector('#sim3d').dataset.liveStatus==='request-error');
  assert.equal(await page.locator('#sim3d').getAttribute('data-run-id'),'');assert.match(await page.locator('#sim3d-live-error').textContent(),/Test: lab busy/);await page.unroute('**/api/jobs');

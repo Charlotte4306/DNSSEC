@@ -21,7 +21,7 @@ const base=process.env.LAB_URL||'http://127.0.0.1:18767';const out=process.env.S
  await p.locator('.sim-cube[data-machine="authority"]').click();assert.match(await p.locator('#sim3d-node-note').textContent(),/KSK\/ZSK/);
  await p.locator('#sim3d-seek').evaluate(el=>{el.value='990';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await p.locator('#sim3d-play').click();await p.clock.runFor(500);assert.equal(await p.locator('[data-scene="1"]').getAttribute('aria-current'),'step');
- await p.locator('#query-tab').click();assert.equal(await p.locator('#sim3d-play').textContent(),'Phát mô phỏng','leaving tab pauses tour');
+ await p.locator('.overview-nav').click();assert.equal(await p.locator('#sim3d-play').textContent(),'Phát mô phỏng','leaving tab pauses tour');
  await p.locator('#simulation-tab').click();await p.locator('[data-scene="5"]').click();await p.clock.runFor(500);
  await p.locator('#sim3d-seek').evaluate(el=>{el.value='990';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await p.locator('#sim3d-play').click();await p.clock.runFor(500);assert.equal(await p.locator('#sim3d-play').textContent(),'Phát lại từ đầu');
